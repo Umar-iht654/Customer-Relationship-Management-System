@@ -1,5 +1,21 @@
+// CRM database schema.
+//
+// Conventions (see Docs/databaseDesign.md for the reasoning):
+// - Every business row is owned by a User (`userId`). Child rows (notes, contact
+//   history, reminders) reference their customer through a composite foreign key
+//   (customerId, userId) -> Customer(id, userId), so the database itself rejects a
+//   row whose owner differs from its customer's owner.
+// - IDs are UUIDv7 (time-ordered) stored as native `uuid`.
+// - All timestamps are `timestamptz`.
+// - Business rows are soft-deleted via `deletedAt`; repositories must filter
+//   `deletedAt: null`. Deleting a User hard-deletes everything it owns.
+
 generator client {
-  provider = "prisma-client-js"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  // NodeNext-style `.js` import specifiers so plain `tsc` output runs on Node.
+  importFileExtension = "js"
 }
 
 datasource db {
@@ -34,75 +50,122 @@ enum ContactType {
 }
 
 model User {
-  id           String   @id @default(uuid())
-  name         String
-  businessName String
-  email        String   @unique
+  id           String   @id @default(uuid(7)) @db.Uuid
+  name         String   @db.VarChar(100)
+  businessName String   @db.VarChar(150)
+  /// Always stored lower-cased (enforced by a CHECK constraint in the migration).
+  email        String   @unique @db.VarChar(254)
   passwordHash String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  /// IANA time zone, used to work out "today" / "overdue" for dashboard stats.
+  timezone     String   @default("UTC") @db.VarChar(64)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
-  customers       Customer[]
-  notes           Note[]
-  contactHistory  ContactHistory[]
-  reminders       Reminder[]
-}
-
-model Customer {
-  id        String         @id @default(uuid())
-  userId    String
-  firstName String
-  lastName  String
-  email     String?
-  phone     String?
-  company   String?
-  status    CustomerStatus @default(NEW_LEAD)
-  source    CustomerSource @default(OTHER)
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
-
-  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions       Session[]
+  customers      Customer[]
   notes          Note[]
   contactHistory ContactHistory[]
   reminders      Reminder[]
 }
 
+/// One row per issued refresh token. Rotation: each refresh revokes the
+/// presented token and issues a new one in the same `familyId`. Presenting an
+/// already-revoked token signals theft, so the whole family is revoked.
+model Session {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  familyId  String    @db.Uuid
+  /// SHA-256 of the refresh token; the raw token is never stored.
+  tokenHash String    @unique @db.Char(64)
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  userAgent String?   @db.VarChar(512)
+  ipAddress String?   @db.VarChar(45)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+}
+
+model Customer {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  userId    String         @db.Uuid
+  firstName String         @db.VarChar(100)
+  lastName  String         @db.VarChar(100)
+  /// Stored lower-cased. Duplicates per user are allowed (the API warns instead).
+  email     String?        @db.VarChar(254)
+  phone     String?        @db.VarChar(50)
+  company   String?        @db.VarChar(150)
+  status    CustomerStatus @default(NEW_LEAD)
+  source    CustomerSource @default(OTHER)
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime       @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime?      @db.Timestamptz(3)
+
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notes          Note[]
+  contactHistory ContactHistory[]
+  reminders      Reminder[]
+
+  /// Target of the composite FKs from child tables (ownership integrity).
+  @@unique([id, userId])
+  @@index([userId, status])
+  @@index([userId, createdAt])
+  @@index([userId, email])
+}
+
 model Note {
-  id         String   @id @default(uuid())
-  userId     String
-  customerId String
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @db.Uuid
+  customerId String    @db.Uuid
   content    String
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@index([customerId, createdAt])
+  @@index([userId])
 }
 
 model ContactHistory {
-  id          String      @id @default(uuid())
-  userId      String
-  customerId  String
+  id          String      @id @default(uuid(7)) @db.Uuid
+  userId      String      @db.Uuid
+  customerId  String      @db.Uuid
   type        ContactType
   summary     String
   outcome     String?
-  contactDate DateTime
-  createdAt   DateTime    @default(now())
+  contactDate DateTime    @db.Timestamptz(3)
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime?   @db.Timestamptz(3)
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@index([customerId, contactDate])
+  @@index([userId, contactDate])
 }
 
 model Reminder {
-  id         String   @id @default(uuid())
-  userId     String
-  customerId String
-  title      String
-  dueDate    DateTime
-  completed  Boolean  @default(false)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @db.Uuid
+  customerId String    @db.Uuid
+  title      String    @db.VarChar(200)
+  dueDate    DateTime  @db.Timestamptz(3)
+  completed  Boolean   @default(false)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@index([userId, completed, dueDate])
+  @@index([customerId, dueDate])
 }
