@@ -68,6 +68,13 @@ describe('security middleware', () => {
     expect(res.headers['strict-transport-security']).toBeDefined();
   });
 
+  it("doesn't ask browsers to upgrade to HTTPS outside production (breaks Safari on localhost)", async () => {
+    const res = await request(app).get('/api/v1/health');
+
+    expect(res.headers['content-security-policy']).toContain("default-src 'self'");
+    expect(res.headers['content-security-policy']).not.toContain('upgrade-insecure-requests');
+  });
+
   it('allows CORS (with credentials) only for configured origins', async () => {
     const allowed = await request(app).get('/api/v1/health').set('Origin', 'http://localhost:5173');
     expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:5173');

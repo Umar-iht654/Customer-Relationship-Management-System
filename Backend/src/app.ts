@@ -19,7 +19,17 @@ export function createApp(): Express {
   app.set('trust proxy', env.TRUST_PROXY);
 
   app.use(httpLogger);
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          // Over plain http://localhost, Safari/WebKit honours this and rewrites the docs page's
+          // assets to https://, breaking them. Only meaningful once the API is served over HTTPS.
+          upgradeInsecureRequests: env.NODE_ENV === 'production' ? [] : null,
+        },
+      },
+    }),
+  );
   app.use(
     cors({
       origin: env.CORS_ORIGINS,
