@@ -97,16 +97,16 @@ export const dashboardService = {
     const cutoff = new Date(now.getTime() - query.staleAfterDays * DAY_MS);
 
     const [counts, byType, overTime, mostContacted, stale] = await Promise.all([
-      dashboardRepository.interactionCounts(userId, from, previousFrom),
-      dashboardRepository.interactionsByType(userId, from),
+      dashboardRepository.interactionCounts(userId, from, previousFrom, now),
+      dashboardRepository.interactionsByType(userId, from, now),
       dashboardRepository.series(
-        dashboardRepository.interactionsSince(userId, from),
+        dashboardRepository.interactionsSince(userId, from, now),
         timezone,
         granularity,
         from,
         now,
       ),
-      dashboardRepository.mostContacted(userId, from, TOP_N),
+      dashboardRepository.mostContacted(userId, from, now, TOP_N),
       dashboardRepository.needsFollowUp(userId, cutoff, TOP_N),
     ]);
 

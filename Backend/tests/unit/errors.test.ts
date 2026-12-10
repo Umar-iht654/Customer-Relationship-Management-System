@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { Prisma } from '../../src/generated/prisma/client.js';
-import { toAppError } from '../../src/middleware/errorHandler.js';
+import { serializeRequest } from '../../src/lib/logger.js';
+import { loggableError, toAppError } from '../../src/middleware/errorHandler.js';
 
 const prismaError = (code: string) =>
   new Prisma.PrismaClientKnownRequestError('db error', { code, clientVersion: 'test' });
@@ -33,5 +34,42 @@ describe('toAppError', () => {
   it('treats thrown non-errors as internal errors', () => {
     expect(toAppError('a string').statusCode).toBe(500);
     expect(toAppError(null).statusCode).toBe(500);
+  });
+});
+
+describe('loggableError', () => {
+  it('logs Prisma errors without their message, which can quote query arguments', () => {
+    const err = new Prisma.PrismaClientValidationError(
+      'Invalid prisma.user.create() invocation: { passwordHash: "$argon2id$secret-hash" }',
+      { clientVersion: 'test' },
+    );
+
+    const logged = JSON.stringify(loggableError(err));
+
+    expect(logged).toContain('PrismaClientValidationError');
+    expect(logged).not.toContain('secret-hash');
+  });
+
+  it('keeps code and metadata for known Prisma errors', () => {
+    const err = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+      code: 'P2002',
+      clientVersion: 'test',
+      meta: { modelName: 'User' },
+    });
+
+    expect(loggableError(err)).toMatchObject({ code: 'P2002', meta: { modelName: 'User' } });
+  });
+
+  it('logs other errors unchanged', () => {
+    const err = new Error('boom');
+    expect(loggableError(err)).toBe(err);
+  });
+});
+
+describe('serializeRequest', () => {
+  it('leaves the query string (search terms, emails) out of access logs', () => {
+    expect(
+      serializeRequest({ id: 'r1', method: 'GET', url: '/api/v1/customers?q=jane&email=j@x.com' }),
+    ).toEqual({ id: 'r1', method: 'GET', path: '/api/v1/customers' });
   });
 });

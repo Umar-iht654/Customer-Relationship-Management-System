@@ -14,7 +14,9 @@ services:
       POSTGRES_DB: crm_dev
     ports:
       # Host port 5433 avoids clashing with a natively installed Postgres on 5432.
-      - '${POSTGRES_PORT:-5433}:5432'
+      # Bound to 127.0.0.1 so the database (whose local password is in this repo)
+      # isn't reachable from other machines on the network.
+      - '127.0.0.1:${POSTGRES_PORT:-5433}:5432'
     volumes:
       - pgdata:/var/lib/postgresql
       # Runs once, on first start with an empty volume: creates crm_test.

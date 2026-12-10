@@ -4,8 +4,9 @@ import { z } from 'zod';
 export const emailSchema = z
   .string()
   .trim()
+  .max(254, { abort: true }) // reject long input before the email pattern runs on it
   .toLowerCase()
-  .pipe(z.email('must be a valid email address').max(254))
+  .pipe(z.email('must be a valid email address'))
   .meta({ example: 'jane@example.com' });
 
 /** `:id` route parameter. */

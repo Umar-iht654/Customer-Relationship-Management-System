@@ -13,6 +13,13 @@ import { healthRouter } from './modules/health/health.routes.js';
 export function createApiRouter(): Router {
   const router = Router();
 
+  // API responses hold private CRM data: never store them in browser or proxy caches
+  // (e.g. a shared computer's disk cache after logout).
+  router.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+
   router.use('/health', healthRouter);
   router.use('/auth', createAuthRouter());
   // Nested customer routes first, so /customers/:id/... isn't routed through the customer router.

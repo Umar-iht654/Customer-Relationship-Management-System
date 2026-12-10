@@ -50,6 +50,32 @@ export function toAppError(err: unknown): AppError {
   return new AppError(500, 'INTERNAL_ERROR', 'Something went wrong');
 }
 
+/**
+ * What gets written to the log for an unexpected error. Prisma error messages can quote
+ * the query's arguments (for example a password hash on user creation), and log
+ * redaction can't see inside a message string, so Prisma errors are logged by type,
+ * code and metadata only. Other errors are logged in full, with their stack.
+ */
+export function loggableError(err: unknown): unknown {
+  if (
+    err instanceof Prisma.PrismaClientKnownRequestError ||
+    err instanceof Prisma.PrismaClientUnknownRequestError ||
+    err instanceof Prisma.PrismaClientValidationError ||
+    err instanceof Prisma.PrismaClientInitializationError ||
+    err instanceof Prisma.PrismaClientRustPanicError
+  ) {
+    return {
+      type: err.name,
+      ...('code' in err && { code: err.code }),
+      ...('meta' in err && { meta: err.meta }),
+      ...('errorCode' in err && { errorCode: err.errorCode }),
+      clientVersion: err.clientVersion,
+      stack: err.stack?.split('\n').slice(1).join('\n'), // frames only, without the message
+    };
+  }
+  return err;
+}
+
 export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   // Response already started streaming: let Express close the connection.
   if (res.headersSent) {
@@ -61,7 +87,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
 
   // 5xx are bugs or outages: log the original error with its stack.
   // 4xx are client mistakes: pino-http already logs them at warn level.
-  if (appError.statusCode >= 500) req.log.error({ err }, 'Unhandled error');
+  if (appError.statusCode >= 500) req.log.error({ err: loggableError(err) }, 'Unhandled error');
 
   res.status(appError.statusCode).json({
     error: {

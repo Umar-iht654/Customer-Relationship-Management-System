@@ -17,6 +17,8 @@ export function createApp(): Express {
 
   // Behind N reverse proxies, trust N hops of X-Forwarded-For for the client IP.
   app.set('trust proxy', env.TRUST_PROXY);
+  // ETags would let browsers revalidate and reuse cached private data; responses are no-store.
+  app.set('etag', false);
 
   app.use(httpLogger);
   app.use(

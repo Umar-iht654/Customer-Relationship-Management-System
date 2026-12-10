@@ -56,6 +56,15 @@ describe('parseEnv', () => {
     ).toBe(true);
   });
 
+  it('normalises CORS origins and rejects entries with a path', () => {
+    expect(parseEnv({ ...valid, CORS_ORIGINS: 'https://app.example.com/' }).CORS_ORIGINS).toEqual([
+      'https://app.example.com',
+    ]);
+    expect(() => parseEnv({ ...valid, CORS_ORIGINS: 'https://app.example.com/login' })).toThrow(
+      /CORS_ORIGINS/,
+    );
+  });
+
   describe('in production', () => {
     const production = { ...valid, NODE_ENV: 'production' };
 

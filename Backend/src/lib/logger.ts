@@ -26,6 +26,14 @@ export const logger = pino({
   }),
 });
 
+/**
+ * Access-log fields for a request. The query string is left out: it can hold customer
+ * search terms and email addresses (`?q=`, `?email=`), which don't belong in logs.
+ */
+export function serializeRequest(req: { id: string; method: string; url: string }) {
+  return { id: req.id, method: req.method, path: req.url.split('?')[0] };
+}
+
 // Accept a caller-supplied request id only if it looks safe to echo back and log.
 const REQUEST_ID_PATTERN = /^[\w-]{1,64}$/;
 
@@ -46,11 +54,7 @@ export const httpLogger = pinoHttp({
   },
   // Keep access logs small: method, url and id are enough to trace a request.
   serializers: {
-    req: (req: { id: string; method: string; url: string }) => ({
-      id: req.id,
-      method: req.method,
-      url: req.url,
-    }),
+    req: serializeRequest,
     res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
   },
 });

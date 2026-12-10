@@ -23,14 +23,18 @@ const activeCustomers = (userId: string) => Prisma.sql`
   WHERE c."userId" = ${userId}::uuid AND c."deletedAt" IS NULL`;
 
 /**
- * The user's visible interactions, as `h`, joined to their customer `c`: not deleted,
- * and not belonging to a customer in the trash. The join uses the composite
+ * The user's visible interactions up to `asOf`, as `h`, joined to their customer `c`:
+ * not deleted, and not belonging to a customer in the trash. The join uses the composite
  * (id, userId) key, which also guarantees both rows belong to the same user.
+ *
+ * `asOf` (the request's "now") excludes interactions dated slightly in the future (the
+ * API allows 5 minutes for clock drift), so totals and chart buckets always agree.
  */
-const visibleInteractions = (userId: string) => Prisma.sql`
+const visibleInteractions = (userId: string, asOf: Date) => Prisma.sql`
   "ContactHistory" h
   JOIN "Customer" c ON c.id = h."customerId" AND c."userId" = h."userId"
-  WHERE h."userId" = ${userId}::uuid AND h."deletedAt" IS NULL AND c."deletedAt" IS NULL`;
+  WHERE h."userId" = ${userId}::uuid AND h."deletedAt" IS NULL AND c."deletedAt" IS NULL
+    AND h."contactDate" <= ${asOf}`;
 
 const plural = { day: 'days', week: 'weeks', month: 'months' } as const;
 
@@ -140,8 +144,8 @@ export const dashboardRepository = {
   },
 
   /** Events for `series`: interactions since `from`. */
-  interactionsSince(userId: string, from: Date): Prisma.Sql {
-    return Prisma.sql`SELECT h."contactDate" AS at FROM ${visibleInteractions(userId)} AND h."contactDate" >= ${from}`;
+  interactionsSince(userId: string, from: Date, now: Date): Prisma.Sql {
+    return Prisma.sql`SELECT h."contactDate" AS at FROM ${visibleInteractions(userId, now)} AND h."contactDate" >= ${from}`;
   },
 
   // --- Customers -------------------------------------------------------------
@@ -174,7 +178,7 @@ export const dashboardRepository = {
 
   // --- Interactions ----------------------------------------------------------
 
-  async interactionCounts(userId: string, from: Date, previousFrom: Date) {
+  async interactionCounts(userId: string, from: Date, previousFrom: Date, now: Date) {
     const [row] = await prisma.$queryRaw<
       { current: number; previous: number; customersContacted: number }[]
     >`
@@ -182,25 +186,25 @@ export const dashboardRepository = {
              count(*) FILTER (WHERE h."contactDate" < ${from})::int AS previous,
              count(DISTINCT h."customerId") FILTER (WHERE h."contactDate" >= ${from})::int
                AS "customersContacted"
-      FROM ${visibleInteractions(userId)} AND h."contactDate" >= ${previousFrom}`;
+      FROM ${visibleInteractions(userId, now)} AND h."contactDate" >= ${previousFrom}`;
     return row ?? { current: 0, previous: 0, customersContacted: 0 };
   },
 
-  async interactionsByType(userId: string, from: Date) {
+  async interactionsByType(userId: string, from: Date, now: Date) {
     const rows = await prisma.$queryRaw<{ type: ContactType; count: number }[]>`
       SELECT h.type, count(*)::int AS count
-      FROM ${visibleInteractions(userId)} AND h."contactDate" >= ${from}
+      FROM ${visibleInteractions(userId, now)} AND h."contactDate" >= ${from}
       GROUP BY h.type`;
     return new Map<ContactType, number>(rows.map((r) => [r.type, r.count]));
   },
 
-  async mostContacted(userId: string, from: Date, limit: number) {
+  async mostContacted(userId: string, from: Date, now: Date, limit: number) {
     const rows = await prisma.$queryRaw<
       (Parameters<typeof toCustomerRef>[0] & { interactions: number; lastContactDate: Date })[]
     >`
       SELECT ${customerColumns}, count(*)::int AS interactions,
              max(h."contactDate") AS "lastContactDate"
-      FROM ${visibleInteractions(userId)} AND h."contactDate" >= ${from}
+      FROM ${visibleInteractions(userId, now)} AND h."contactDate" >= ${from}
       GROUP BY c.id
       ORDER BY interactions DESC, "lastContactDate" DESC, c.id
       LIMIT ${limit}`;

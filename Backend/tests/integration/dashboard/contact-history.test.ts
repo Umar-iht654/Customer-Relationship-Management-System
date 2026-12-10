@@ -73,6 +73,21 @@ describe('interaction totals and breakdowns', () => {
     ]);
   });
 
+  it('ignores interactions dated after now (clock-drift allowance) everywhere', async () => {
+    const c = await customer(userId);
+    await interaction(userId, c.id, daysAgo(1));
+    await interaction(userId, c.id, new Date(Date.now() + 3 * 60 * 1000)); // 3 minutes ahead
+
+    const { body } = await stats('?period=7d');
+    const charted = body.data.overTime.reduce((n: number, p: { count: number }) => n + p.count, 0);
+    const byType = body.data.byType.reduce((n: number, t: { count: number }) => n + t.count, 0);
+
+    expect(body.data.interactions.current).toBe(1);
+    expect(charted).toBe(1);
+    expect(byType).toBe(1);
+    expect(body.data.mostContacted[0].interactions).toBe(1);
+  });
+
   it("excludes deleted interactions, customers in the trash and other users' data", async () => {
     const active = await customer(userId);
     const binned = await customer(userId, { deletedAt: new Date() });

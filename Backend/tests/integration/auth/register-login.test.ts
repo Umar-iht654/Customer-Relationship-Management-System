@@ -71,6 +71,26 @@ describe('POST /auth/register', () => {
     expect(res.body.data.user.timezone).toBe('America/New_York');
   });
 
+  it.each(['+05:00', '-0330', 'GMT+5', 'Mars/Olympus_Mons'])(
+    'rejects %s as a time zone (fixed offsets are misread by PostgreSQL)',
+    async (timezone) => {
+      const res = await request(app).post('/api/v1/auth/register').send(newUserInput({ timezone }));
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.details[0]).toEqual({
+        path: 'body.timezone',
+        message: 'must be an IANA time zone name, e.g. Europe/London',
+      });
+    },
+  );
+
+  it('stores UTC aliases as UTC', async () => {
+    const res = await request(app)
+      .post('/api/v1/auth/register')
+      .send(newUserInput({ timezone: 'Etc/UTC' }));
+    expect(res.body.data.user.timezone).toBe('UTC');
+  });
+
   it('defaults the time zone to UTC', async () => {
     const res = await request(app).post('/api/v1/auth/register').send(newUserInput());
     expect(res.body.data.user.timezone).toBe('UTC');

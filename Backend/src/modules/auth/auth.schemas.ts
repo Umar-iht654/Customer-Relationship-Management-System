@@ -13,20 +13,34 @@ import { emailSchema } from '../../http/schemas.js';
 export const PASSWORD_MIN_LENGTH = 15;
 export const PASSWORD_MAX_LENGTH = 128;
 
-/** Accepts any IANA zone the runtime knows (case-insensitive) and stores its canonical name. */
+/**
+ * Canonical IANA zone names (e.g. `Europe/London`) plus `UTC`. Fixed offsets such as
+ * `+05:00` are deliberately rejected: Intl accepts them, but PostgreSQL reads text
+ * offsets with the sign reversed (POSIX style), which would shift that user's dashboard
+ * by twice the offset. All of these names exist in PostgreSQL's time zone data (checked
+ * against Postgres 18: 0 of 418 missing).
+ */
+const KNOWN_TIME_ZONES = new Set([...Intl.supportedValuesOf('timeZone'), 'UTC']);
+
+/** Case-insensitive input; stores the canonical name (`europe/london` → `Europe/London`). */
 const timezoneSchema = z
   .string()
-  .max(64)
+  .max(64, { abort: true })
   .transform((value, ctx) => {
+    let canonical: string | undefined;
     try {
-      return new Intl.DateTimeFormat('en-GB', { timeZone: value }).resolvedOptions().timeZone;
+      canonical = new Intl.DateTimeFormat('en-GB', { timeZone: value }).resolvedOptions().timeZone;
     } catch {
+      canonical = undefined;
+    }
+    if (!canonical || !KNOWN_TIME_ZONES.has(canonical)) {
       ctx.addIssue({
         code: 'custom',
-        message: 'must be a valid IANA time zone, e.g. Europe/London',
+        message: 'must be an IANA time zone name, e.g. Europe/London',
       });
       return z.NEVER;
     }
+    return canonical;
   })
   .meta({ example: 'Europe/London' });
 

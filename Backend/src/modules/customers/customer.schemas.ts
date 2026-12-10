@@ -14,17 +14,23 @@ const optionalText = (max: number, example: string) =>
 
 const optionalEmail = z.preprocess(emptyToNull, emailSchema.nullable()).optional();
 
+const PHONE_MESSAGE = 'must be a phone number (digits, spaces, + - ( ) .)';
+
+/**
+ * Kept linear on purpose. An earlier single regex (`/^[...]*\d{3}[...]*$/`) backtracked
+ * quadratically and, because Zod keeps running checks after `max` fails, a 99 KB value
+ * blocked the server for ~8.5 s. Now the length check aborts first, the character check
+ * is a plain class, and "at least 3 digits" is a separate count.
+ */
 const optionalPhone = z
   .preprocess(
     emptyToNull,
     z
       .string()
       .trim()
-      .max(50)
-      .regex(
-        /^[+\d\s().-]*\d{3}[+\d\s().-]*$/,
-        'must be a phone number (digits, spaces, + - ( ) .)',
-      )
+      .max(50, { abort: true })
+      .regex(/^[+\d\s().-]+$/, PHONE_MESSAGE)
+      .refine((value) => (value.match(/\d/g)?.length ?? 0) >= 3, PHONE_MESSAGE)
       .nullable(),
   )
   .optional()

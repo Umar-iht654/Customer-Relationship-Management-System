@@ -84,6 +84,13 @@ describe('security middleware', () => {
     expect(blocked.headers['access-control-allow-origin']).toBeUndefined();
   });
 
+  it('marks every API response as not cacheable and sends no ETag', async () => {
+    const res = await request(app).get('/api/v1/health');
+
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers.etag).toBeUndefined();
+  });
+
   it('sends rate-limit headers', async () => {
     const res = await request(app).get('/api/v1/health');
     expect(res.headers['ratelimit-policy']).toBeDefined();

@@ -21,7 +21,22 @@ const envSchema = z
           .map((origin) => origin.trim())
           .filter(Boolean),
       )
-      .pipe(z.array(z.url()).min(1)),
+      .pipe(
+        z
+          .array(
+            z
+              .url()
+              // Zod runs this even when the URL check failed, so it must not assume a valid URL.
+              .refine((value) => {
+                if (!URL.canParse(value)) return true; // already reported by .url()
+                const url = new URL(value);
+                return url.pathname === '/' && !url.search && !url.hash;
+              }, 'must be an origin such as https://app.example.com (no path)')
+              // Browsers send Origin without a trailing slash; normalise so entries match.
+              .transform((value) => new URL(value).origin),
+          )
+          .min(1),
+      ),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
