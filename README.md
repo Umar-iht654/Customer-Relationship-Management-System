@@ -99,6 +99,8 @@ npm run db:seed      # optional demo data (demo@example.com / DemoPassword123!)
 npm run dev          # API on http://localhost:5000/api/v1
 ```
 
+Interactive API documentation is served at http://localhost:5000/api/v1/docs while the API is running.
+
 Run `npm run check` before pushing (type-check, lint, formatting and tests). The full script list and API conventions are in [`Backend/README.md`](Backend/README.md).
 
 ### Frontend
@@ -116,7 +118,7 @@ npm run dev
 1. ✅ Set up the React frontend and Express backend.
 2. ✅ Design the PostgreSQL database using Prisma.
    * ✅ Backend foundation: TypeScript, validation, error handling, logging, security middleware, automated tests and CI.
-3. Build user registration, login and protected routes.
+3. ✅ Build user registration, login and protected routes (with refresh-token rotation, reuse detection, session management and rate limiting).
 4. Implement customer CRUD functionality.
 5. Add customer profiles, notes and contact history.
 6. Add follow-up reminders and pipeline status updates.

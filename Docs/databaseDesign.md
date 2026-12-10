@@ -7,7 +7,7 @@ the way it does.
 ## Entity overview
 
 ```
-User ─┬─< Session                       (refresh tokens)
+User ─┬─< Session ─< RefreshToken        (logins and their rotating refresh tokens)
       └─< Customer ─┬─< ContactHistory
                     ├─< Note
                     └─< Reminder
@@ -19,7 +19,8 @@ both `userId` and `customerId`.
 | Model            | Purpose                                                   |
 | ---------------- | --------------------------------------------------------- |
 | `User`           | Account, login details, business name, time zone          |
-| `Session`        | One row per issued refresh token (rotation + revocation)  |
+| `Session`        | One login on one device (absolute expiry, revocation)     |
+| `RefreshToken`   | Every refresh token issued in a session (rotation, reuse) |
 | `Customer`       | A lead or client, with pipeline `status` and `source`     |
 | `ContactHistory` | A logged interaction (call, email, meeting, message, ...) |
 | `Note`           | Free-text note on a customer                              |
@@ -33,68 +34,81 @@ All `id` columns are UUIDv7 (`uuid`), all timestamps are `timestamptz`. `?` mark
 
 Stores account information.
 
-| Field          | Type             | Notes                                       |
-| -------------- | ---------------- | ------------------------------------------- |
-| `id`           | uuid             | Primary key                                 |
-| `name`         | varchar(100)     |                                             |
-| `businessName` | varchar(150)     |                                             |
-| `email`        | varchar(254)     | Unique, always lower case                   |
-| `passwordHash` | text             | argon2id hash, never returned by the API    |
-| `timezone`     | varchar(64)      | IANA name, default `UTC`                    |
-| `createdAt`    | timestamptz      |                                             |
-| `updatedAt`    | timestamptz      |                                             |
+| Field          | Type         | Notes                                    |
+| -------------- | ------------ | ---------------------------------------- |
+| `id`           | uuid         | Primary key                              |
+| `name`         | varchar(100) |                                          |
+| `businessName` | varchar(150) |                                          |
+| `email`        | varchar(254) | Unique, always lower case                |
+| `passwordHash` | text         | argon2id hash, never returned by the API |
+| `timezone`     | varchar(64)  | IANA name, default `UTC`                 |
+| `createdAt`    | timestamptz  |                                          |
+| `updatedAt`    | timestamptz  |                                          |
 
 ### Session
 
-Stores refresh-token sessions (see [decision 6](#6-refresh-token-sessions)).
+One login on one device (see [decision 6](#6-sessions-and-refresh-tokens)).
 
-| Field       | Type         | Notes                                         |
-| ----------- | ------------ | --------------------------------------------- |
-| `id`        | uuid         | Primary key                                   |
-| `userId`    | uuid         | → `User`, cascade delete                      |
-| `familyId`  | uuid         | Groups the tokens produced by one login       |
-| `tokenHash` | char(64)     | Unique SHA-256 of the refresh token           |
-| `expiresAt` | timestamptz  |                                               |
-| `revokedAt` | timestamptz? | Set on rotation, logout or theft detection    |
-| `userAgent` | varchar(512)? | For "active sessions" display                |
-| `ipAddress` | varchar(45)? | IPv4 or IPv6                                  |
-| `createdAt` | timestamptz  |                                               |
+| Field           | Type                     | Notes                                                                  |
+| --------------- | ------------------------ | ---------------------------------------------------------------------- |
+| `id`            | uuid                     | Primary key; carried in access tokens as `sid`                         |
+| `userId`        | uuid                     | → `User`, cascade delete                                               |
+| `expiresAt`     | timestamptz              | Absolute end of the session (login + 30 days), however often refreshed |
+| `lastUsedAt`    | timestamptz              | Updated on every refresh                                               |
+| `revokedAt`     | timestamptz?             | Set when the session is ended early                                    |
+| `revokedReason` | SessionRevocationReason? | `LOGOUT`, `LOGOUT_ALL`, `REVOKED_BY_USER`, `REFRESH_TOKEN_REUSE`       |
+| `userAgent`     | varchar(512)?            | For the "active sessions" list                                         |
+| `ipAddress`     | varchar(45)?             | IPv4 or IPv6                                                           |
+| `createdAt`     | timestamptz              | Login time                                                             |
+
+### RefreshToken
+
+Every refresh token issued within a session.
+
+| Field       | Type         | Notes                                                                  |
+| ----------- | ------------ | ---------------------------------------------------------------------- |
+| `id`        | uuid         | Primary key                                                            |
+| `sessionId` | uuid         | → `Session`, cascade delete                                            |
+| `tokenHash` | char(64)     | Unique SHA-256 of the token; the raw token is never stored             |
+| `expiresAt` | timestamptz  | Idle timeout: issue time + 7 days, capped at the session's `expiresAt` |
+| `rotatedAt` | timestamptz? | Set when exchanged for a new token; presenting it again is reuse       |
+| `createdAt` | timestamptz  |                                                                        |
 
 ### Customer
 
 Stores customer information and current pipeline status.
 
-| Field       | Type            | Notes                                                                       |
-| ----------- | --------------- | --------------------------------------------------------------------------- |
-| `id`        | uuid            | Primary key                                                                 |
-| `userId`    | uuid            | Owner → `User`, cascade delete                                              |
-| `firstName` | varchar(100)    |                                                                             |
-| `lastName`  | varchar(100)    |                                                                             |
-| `email`     | varchar(254)?   | Lower case; duplicates allowed (API warns)                                  |
-| `phone`     | varchar(50)?    |                                                                             |
-| `company`   | varchar(150)?   |                                                                             |
-| `status`    | CustomerStatus  | `NEW_LEAD` (default), `CONTACTED`, `INTERESTED`, `PROPOSAL_SENT`, `WON`, `LOST` |
-| `source`    | CustomerSource  | `WEBSITE`, `REFERRAL`, `INSTAGRAM`, `EMAIL`, `PHONE`, `WALK_IN`, `OTHER` (default) |
-| `createdAt` | timestamptz     |                                                                             |
-| `updatedAt` | timestamptz     |                                                                             |
-| `deletedAt` | timestamptz?    | Soft delete                                                                 |
+| Field       | Type           | Notes                                                                              |
+| ----------- | -------------- | ---------------------------------------------------------------------------------- |
+| `id`        | uuid           | Primary key                                                                        |
+| `userId`    | uuid           | Owner → `User`, cascade delete                                                     |
+| `firstName` | varchar(100)   |                                                                                    |
+| `lastName`  | varchar(100)   |                                                                                    |
+| `email`     | varchar(254)?  | Lower case; duplicates allowed (API warns)                                         |
+| `phone`     | varchar(50)?   |                                                                                    |
+| `company`   | varchar(150)?  |                                                                                    |
+| `status`    | CustomerStatus | `NEW_LEAD` (default), `CONTACTED`, `INTERESTED`, `PROPOSAL_SENT`, `WON`, `LOST`    |
+| `source`    | CustomerSource | `WEBSITE`, `REFERRAL`, `INSTAGRAM`, `EMAIL`, `PHONE`, `WALK_IN`, `OTHER` (default) |
+| `createdAt` | timestamptz    |                                                                                    |
+| `updatedAt` | timestamptz    |                                                                                    |
+| `deletedAt` | timestamptz?   | Soft delete                                                                        |
 
 ### ContactHistory
 
 Stores customer interactions.
 
-| Field         | Type         | Notes                                                    |
-| ------------- | ------------ | -------------------------------------------------------- |
-| `id`          | uuid         | Primary key                                              |
-| `userId`      | uuid         | Owner → `User`                                           |
-| `customerId`  | uuid         | (`customerId`, `userId`) → `Customer`, cascade delete    |
-| `type`        | ContactType  | `CALL`, `EMAIL`, `MEETING`, `MESSAGE`, `OTHER`           |
-| `summary`     | text         | What was discussed                                       |
-| `outcome`     | text?        | Result of the interaction                                |
-| `contactDate` | timestamptz  | When the interaction happened (not when it was logged)   |
-| `createdAt`   | timestamptz  |                                                          |
-| `updatedAt`   | timestamptz  |                                                          |
-| `deletedAt`   | timestamptz? | Soft delete                                              |
+| Field         | Type         | Notes                                                  |
+| ------------- | ------------ | ------------------------------------------------------ |
+| `id`          | uuid         | Primary key                                            |
+| `userId`      | uuid         | Owner → `User`                                         |
+| `customerId`  | uuid         | (`customerId`, `userId`) → `Customer`, cascade delete  |
+| `type`        | ContactType  | `CALL`, `EMAIL`, `MEETING`, `MESSAGE`, `OTHER`         |
+| `summary`     | text         | What was discussed                                     |
+| `outcome`     | text?        | Result of the interaction                              |
+| `contactDate` | timestamptz  | When the interaction happened (not when it was logged) |
+| `createdAt`   | timestamptz  |                                                        |
+| `updatedAt`   | timestamptz  |                                                        |
+| `deletedAt`   | timestamptz? | Soft delete                                            |
 
 ### Note
 
@@ -175,15 +189,27 @@ lets the dashboard decide what "today" and "overdue" mean for that user.
   updated customer shares an email with an existing one. `@@index([userId, email])` makes that check
   cheap.
 
-### 6. Refresh-token sessions
+### 6. Sessions and refresh tokens
 
-- Only a SHA-256 hash of each refresh token is stored (`tokenHash`), so a database leak doesn't leak
-  usable tokens.
-- Each refresh **rotates** the token: the old row is revoked (`revokedAt`) and a new one is created in
-  the same `familyId`.
-- If a revoked token is ever presented again, it was stolen and replayed, so the whole family is
-  revoked and the user has to log in again.
-- `expiresAt` is indexed so expired sessions can be purged in bulk.
+A **session** is one login; its **refresh tokens** are the chain of tokens issued as it is refreshed.
+
+- **Hashed at rest.** Only a SHA-256 hash of each refresh token is stored, so a database leak doesn't
+  leak usable tokens. (A fast hash is fine here, unlike passwords: the token is 256 random bits.)
+- **Rotation.** Each refresh marks the presented token `rotatedAt` and issues a new one in the same
+  session. The swap is a conditional update (`WHERE rotatedAt IS NULL`) inside a transaction, so two
+  simultaneous refreshes can't both succeed.
+- **Reuse detection.** Rotated tokens are kept for the life of the session. If one is presented again
+  more than 10 seconds after rotation, it must have been copied, so the whole session is revoked
+  (`REFRESH_TOKEN_REUSE`): both the attacker and the user are logged out. Within 10 seconds it's
+  treated as a benign race (two tabs refreshing at once) and the client is told to retry.
+- **Two expiries.** A refresh token expires 7 days after issue (idle timeout: an unused session dies);
+  the session expires 30 days after login (absolute timeout: even an active session must log in again).
+  New refresh tokens never outlive their session.
+- **Instant revocation.** Access tokens carry the session id, and every authenticated request checks
+  the session is still active (one primary-key lookup), so logout and reuse detection take effect
+  immediately instead of when the 15-minute access token expires.
+- **Housekeeping.** On each login the user's expired sessions, and sessions revoked more than 7 days
+  ago, are deleted (their tokens cascade). A scheduled cleanup job can replace this later.
 
 ### 7. Length limits
 
@@ -198,8 +224,9 @@ Postgres does not index foreign keys automatically. Each index below exists for 
 | Index                                         | Serves                                                 |
 | --------------------------------------------- | ------------------------------------------------------ |
 | `User(email)` unique                          | Login lookup, duplicate-account check                  |
-| `Session(tokenHash)` unique                   | Refresh-token lookup                                   |
-| `Session(userId)`, `Session(familyId)`        | Logout everywhere, revoke a token family               |
+| `RefreshToken(tokenHash)` unique              | Refresh-token lookup on every refresh                  |
+| `RefreshToken(sessionId)`                     | Session cascade; "has a live token" check              |
+| `Session(userId, revokedAt)`                  | Active-session list, log out everywhere                |
 | `Session(expiresAt)`                          | Purging expired sessions                               |
 | `Customer(userId, status)`                    | Customer list filtered by status, pipeline counts      |
 | `Customer(userId, createdAt)`                 | Customer list sorted by newest, "new this month" stats |
@@ -216,7 +243,9 @@ which a normal B-tree index can't serve.
 
 ## Migrations
 
-- `prisma/migrations/*_init` is the baseline. It was regenerated from scratch when the project moved
+- `prisma/migrations/*_init` is the baseline; later migrations (e.g. `*_auth_sessions`) build on it.
+  Never edit a migration once it's committed: add a new one with `npm run db:migrate`.
+- The `*_init` baseline was regenerated from scratch when the project moved
   from Supabase to a local Docker database, since no deployed database depended on the old history.
 - The baseline also contains hand-written `CHECK` constraints (emails), which `schema.prisma` can't
   express. Prisma leaves them alone in later migrations.

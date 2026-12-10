@@ -438,13 +438,21 @@ Planned fields:
 
 ## Planned API Routes
 
-### Authentication
+> All routes are served under `/api/v1` (e.g. `/api/v1/auth/login`); the `/api` paths below are the
+> original plan. The up-to-date reference is the generated documentation at `/api/v1/docs`.
 
-| Method | Route                | Purpose                  |
-| ------ | -------------------- | ------------------------ |
-| POST   | `/api/auth/register` | Register a new user      |
-| POST   | `/api/auth/login`    | Log in a user            |
-| GET    | `/api/auth/me`       | Get current user details |
+### Authentication (implemented)
+
+| Method | Route                                | Purpose                                        |
+| ------ | ------------------------------------ | ---------------------------------------------- |
+| POST   | `/api/v1/auth/register`              | Register a new user (and log in)               |
+| POST   | `/api/v1/auth/login`                 | Log in a user                                  |
+| POST   | `/api/v1/auth/refresh`               | Rotate the refresh token, get a new access one |
+| POST   | `/api/v1/auth/logout`                | Log out of this session                        |
+| POST   | `/api/v1/auth/logout-all`            | Log out of every session                       |
+| GET    | `/api/v1/auth/me`                    | Get current user details                       |
+| GET    | `/api/v1/auth/sessions`              | List active sessions                           |
+| DELETE | `/api/v1/auth/sessions/:sessionId`   | Log out a specific session                     |
 
 ---
 
