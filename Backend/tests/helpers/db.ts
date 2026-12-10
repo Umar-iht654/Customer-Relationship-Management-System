@@ -36,3 +36,20 @@ export function createTestCustomer(
 }
 
 export { prisma };
+
+export function createTestContactHistory(
+  userId: string,
+  customerId: string,
+  overrides: Partial<Prisma.ContactHistoryUncheckedCreateInput> = {},
+) {
+  return prisma.contactHistory.create({
+    data: {
+      userId,
+      customerId,
+      type: 'CALL',
+      summary: 'Test call',
+      contactDate: new Date(),
+      ...overrides,
+    },
+  });
+}

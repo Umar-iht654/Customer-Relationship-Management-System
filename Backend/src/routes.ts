@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import { createDocsRouter } from './docs/openapi.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import {
+  createContactHistoryRouter,
+  createCustomerContactHistoryRouter,
+} from './modules/contact-history/contactHistory.routes.js';
 import { createCustomerRouter } from './modules/customers/customer.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 
@@ -10,7 +14,10 @@ export function createApiRouter(): Router {
 
   router.use('/health', healthRouter);
   router.use('/auth', createAuthRouter());
+  // Nested customer routes first, so /customers/:id/... isn't routed through the customer router.
+  router.use('/customers/:customerId/contact-history', createCustomerContactHistoryRouter());
   router.use('/customers', createCustomerRouter());
+  router.use('/contact-history', createContactHistoryRouter());
   router.use(createDocsRouter()); // /openapi.json and /docs
 
   return router;

@@ -25,3 +25,20 @@ export const emptyToNull = (value: unknown) =>
 export function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
+
+/**
+ * A query parameter that takes several values: `?type=A&type=B` or `?type=A,B`.
+ * Absent or empty means "no filter".
+ */
+export function multiValueQuery<T extends z.ZodType>(item: T, description: string) {
+  return z
+    .preprocess((value) => {
+      if (value === undefined || value === '') return undefined;
+      const values = (Array.isArray(value) ? value : [value]).flatMap((v) => String(v).split(','));
+      return values.map((v) => v.trim()).filter(Boolean);
+    }, z.array(item).min(1).optional())
+    .meta({
+      description: `${description}. Repeat the parameter or comma-separate values.`,
+      override: { type: 'string' },
+    });
+}

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CustomerSource, CustomerStatus } from '../../generated/prisma/client.js';
-import { emailSchema, emptyToNull } from '../../http/schemas.js';
+import { emailSchema, emptyToNull, multiValueQuery } from '../../http/schemas.js';
 
 // ---------------------------------------------------------------------------
 // Fields (limits match the varchar sizes in schema.prisma)
@@ -78,20 +78,6 @@ export const CUSTOMER_SORT_FIELDS = [
 ] as const;
 export type CustomerSortField = (typeof CUSTOMER_SORT_FIELDS)[number];
 
-/** Accepts `?status=A&status=B` and `?status=A,B`. */
-function multiValue<T extends z.ZodType>(item: T, description: string) {
-  return z
-    .preprocess((value) => {
-      if (value === undefined || value === '') return undefined;
-      const values = (Array.isArray(value) ? value : [value]).flatMap((v) => String(v).split(','));
-      return values.map((v) => v.trim()).filter(Boolean);
-    }, z.array(item).min(1).optional())
-    .meta({
-      description: `${description}. Repeat the parameter or comma-separate values.`,
-      override: { type: 'string' },
-    });
-}
-
 export const listCustomersQuerySchema = z.object({
   q: z
     .preprocess(emptyToNull, z.string().trim().max(100).nullable())
@@ -102,8 +88,8 @@ export const listCustomersQuerySchema = z.object({
         'Several words must all match, e.g. `jane doe`.',
       override: { type: 'string' },
     }),
-  status: multiValue(statusSchema, 'Only these pipeline stages'),
-  source: multiValue(sourceSchema, 'Only these sources'),
+  status: multiValueQuery(statusSchema, 'Only these pipeline stages'),
+  source: multiValueQuery(sourceSchema, 'Only these sources'),
   email: emailSchema.optional().meta({
     description: 'Exact email match, e.g. to check for duplicates before saving',
   }),

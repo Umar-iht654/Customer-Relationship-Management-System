@@ -2,6 +2,7 @@ import { Router } from 'express';
 import swaggerUi from 'swagger-ui-express';
 import { createDocument } from 'zod-openapi';
 import { authPaths } from '../modules/auth/auth.openapi.js';
+import { contactHistoryPaths } from '../modules/contact-history/contactHistory.openapi.js';
 import { customerPaths } from '../modules/customers/customer.openapi.js';
 import { healthPaths } from '../modules/health/health.openapi.js';
 
@@ -27,6 +28,7 @@ export const openApiDocument = createDocument({
   tags: [
     { name: 'Auth', description: 'Registration, login and session management' },
     { name: 'Customers', description: 'Customer records, search and the trash' },
+    { name: 'Contact history', description: 'Calls, emails, meetings and messages with customers' },
     { name: 'Health', description: 'Service status' },
   ],
   components: {
@@ -34,7 +36,7 @@ export const openApiDocument = createDocument({
       bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
     },
   },
-  paths: { ...authPaths, ...customerPaths, ...healthPaths },
+  paths: { ...authPaths, ...customerPaths, ...contactHistoryPaths, ...healthPaths },
 });
 
 /** Serves `/openapi.json` and an interactive Swagger UI at `/docs`. */
