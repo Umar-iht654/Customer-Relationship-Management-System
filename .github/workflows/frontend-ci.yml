@@ -1,0 +1,74 @@
+name: Frontend CI
+
+# Runs for frontend changes, and for backend source changes because they can change the
+# API's OpenAPI document that the frontend's types are generated from.
+on:
+  push:
+    branches: [main]
+    paths: ["Frontend/**", "Backend/src/**", ".github/workflows/frontend-ci.yml"]
+  pull_request:
+    paths: ["Frontend/**", "Backend/src/**", ".github/workflows/frontend-ci.yml"]
+  workflow_dispatch: # allow manual runs from the Actions tab
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Frontend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            Frontend/package-lock.json
+            Backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install backend dependencies (to read its OpenAPI document)
+        run: npm ci
+        working-directory: Backend
+
+      - name: Fail if the API types are out of date with the backend
+        run: npm run api:check
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Tests
+        run: npm run test:coverage
+
+      - name: Production build
+        run: npm run build
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: Frontend/coverage
+          retention-days: 7
