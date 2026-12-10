@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { emailSchema } from '../../http/schemas.js';
 
 // ---------------------------------------------------------------------------
 // Request schemas
@@ -11,14 +12,6 @@ import { z } from 'zod';
  */
 export const PASSWORD_MIN_LENGTH = 15;
 export const PASSWORD_MAX_LENGTH = 128;
-
-/** Trimmed and lower-cased so `Jane@Example.com ` and `jane@example.com` are the same account. */
-export const emailSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .pipe(z.email('must be a valid email address').max(254))
-  .meta({ example: 'jane@example.com' });
 
 /** Accepts any IANA zone the runtime knows (case-insensitive) and stores its canonical name. */
 const timezoneSchema = z

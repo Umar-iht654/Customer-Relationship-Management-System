@@ -121,7 +121,7 @@ npm run dev
 2. ✅ Design the PostgreSQL database using Prisma.
    * ✅ Backend foundation: TypeScript, validation, error handling, logging, security middleware, automated tests and CI.
 3. ✅ Build user registration, login and protected routes (with refresh-token rotation, reuse detection, session management and rate limiting).
-4. Implement customer CRUD functionality.
+4. ✅ Implement customer CRUD functionality (search, filtering, sorting, paging, soft delete with restore, duplicate-email warnings).
 5. Add customer profiles, notes and contact history.
 6. Add follow-up reminders and pipeline status updates.
 7. Build the dashboard with CRM statistics.

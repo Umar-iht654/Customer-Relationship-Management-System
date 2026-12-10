@@ -8,7 +8,15 @@ export interface ResponseExtras {
   /** Pagination and similar information about the result. */
   meta?: Record<string, unknown>;
   /** Non-blocking notices, e.g. "another customer already uses this email". */
-  warnings?: { code: string; message: string }[];
+  warnings?: Warning[];
+}
+
+/** Something the client should show the user, though the request succeeded. */
+export interface Warning {
+  /** Stable, for clients to branch on, e.g. `DUPLICATE_EMAIL`. */
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
 }
 
 export function ok<T>(res: Response, data: T, extras: ResponseExtras = {}): void {

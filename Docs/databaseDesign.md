@@ -82,11 +82,11 @@ Stores customer information and current pipeline status.
 | ----------- | -------------- | ---------------------------------------------------------------------------------- |
 | `id`        | uuid           | Primary key                                                                        |
 | `userId`    | uuid           | Owner → `User`, cascade delete                                                     |
-| `firstName` | varchar(100)   |                                                                                    |
-| `lastName`  | varchar(100)   |                                                                                    |
+| `firstName` | varchar(100)   | ICU collation `und-x-icu` (see decision 8)                                         |
+| `lastName`  | varchar(100)   | ICU collation `und-x-icu`                                                          |
 | `email`     | varchar(254)?  | Lower case; duplicates allowed (API warns)                                         |
 | `phone`     | varchar(50)?   |                                                                                    |
-| `company`   | varchar(150)?  |                                                                                    |
+| `company`   | varchar(150)?  | ICU collation `und-x-icu`                                                          |
 | `status`    | CustomerStatus | `NEW_LEAD` (default), `CONTACTED`, `INTERESTED`, `PROPOSAL_SENT`, `WON`, `LOST`    |
 | `source`    | CustomerSource | `WEBSITE`, `REFERRAL`, `INSTAGRAM`, `EMAIL`, `PHONE`, `WALK_IN`, `OTHER` (default) |
 | `createdAt` | timestamptz    |                                                                                    |
@@ -217,33 +217,69 @@ Short identity fields use `varchar(n)` limits that match the API's validation sc
 company 150, email 254, phone 50, reminder title 200). Long free text (`summary`, `outcome`, note
 `content`) uses `text`, capped by validation instead.
 
+### 8. Linguistic sorting with an explicit ICU collation
+
+`firstName`, `lastName` and `company` use the ICU collation `und-x-icu`, so lists sort the way people
+expect: `adams, de Silva, Mann, O'Brien, Ölsen, Zhang`.
+
+Without it, sorting depends on the database server's operating system. The local Docker image is
+Alpine-based, and musl libc doesn't implement locale collation, so its `en_US.utf8` silently sorts by
+byte value (`Mann, O'Brien, Zhang, adams, de Silva, Ölsen`), while a glibc-based production server
+would sort linguistically. An explicit ICU collation behaves the same everywhere ICU is available
+(Alpine, Debian and the major hosted Postgres services). Prisma can't express column collations, so it's
+set in a hand-written migration (`*_customer_name_collation`); Prisma ignores it when diffing.
+
+### 9. Search with trigram indexes
+
+Customer search is "contains, any case" (`ILIKE '%term%'`) across name, company, email and phone. A
+B-tree index can't serve a leading wildcard, so without help Postgres scans every one of the user's
+customers. `pg_trgm` GIN indexes on each searchable column let it go straight to the matches.
+
+Measured on 550k customers (100 users with 5k each, one with 50k), counting matches for a rare term,
+same data with and without the indexes, final schema:
+
+| Account size     | Without trigram indexes | With  |
+| ---------------- | ----------------------- | ----- |
+| 50,000 customers | ~146 ms                 | ~6 ms |
+| 5,000 customers  | ~15 ms                  | ~4 ms |
+
+The count runs on every search (for paging), so this matters as accounts grow. Cost: roughly 60 MB of
+index per 550k customers, and slightly slower writes. Notes:
+
+- GIN indexes buffer new entries in a _pending list_ that autovacuum merges; right after a bulk import,
+  searches are slower (~2× in testing) until that happens.
+- Terms shorter than 3 characters can't use trigrams and fall back to scanning the user's customers.
+- The API escapes `%` and `_` in search terms; Prisma's `contains` does not, and would otherwise
+  treat them as wildcards.
+
 ## Indexes
 
 Postgres does not index foreign keys automatically. Each index below exists for a specific query.
 
-| Index                                         | Serves                                                 |
-| --------------------------------------------- | ------------------------------------------------------ |
-| `User(email)` unique                          | Login lookup, duplicate-account check                  |
-| `RefreshToken(tokenHash)` unique              | Refresh-token lookup on every refresh                  |
-| `RefreshToken(sessionId)`                     | Session cascade; "has a live token" check              |
-| `Session(userId, revokedAt)`                  | Active-session list, log out everywhere                |
-| `Session(expiresAt)`                          | Purging expired sessions                               |
-| `Customer(userId, status)`                    | Customer list filtered by status, pipeline counts      |
-| `Customer(userId, createdAt)`                 | Customer list sorted by newest, "new this month" stats |
-| `Customer(userId, email)`                     | Duplicate-email warning                                |
-| `Customer(id, userId)` unique                 | Target of the composite ownership foreign keys         |
-| `ContactHistory(customerId, contactDate)`     | A customer's timeline; also covers the composite FK    |
-| `ContactHistory(userId, contactDate)`         | Dashboard "recent activity"                            |
-| `Note(customerId, createdAt)`, `Note(userId)` | A customer's notes; user cascade                       |
-| `Reminder(userId, completed, dueDate)`        | Overdue / upcoming follow-ups on the dashboard         |
-| `Reminder(customerId, dueDate)`               | A customer's reminders; also covers the composite FK   |
-
-Planned when customer search is built: a `pg_trgm` GIN index for `ILIKE '%term%'` name/company search,
-which a normal B-tree index can't serve.
+| Index                                                                          | Serves                                                    |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `User(email)` unique                                                           | Login lookup, duplicate-account check                     |
+| `RefreshToken(tokenHash)` unique                                               | Refresh-token lookup on every refresh                     |
+| `RefreshToken(sessionId)`                                                      | Session cascade; "has a live token" check                 |
+| `Session(userId, revokedAt)`                                                   | Active-session list, log out everywhere                   |
+| `Session(expiresAt)`                                                           | Purging expired sessions                                  |
+| `Customer(userId, status)`                                                     | Customer list filtered by status, pipeline counts         |
+| `Customer(userId, createdAt)`                                                  | Customer list sorted by newest, "new this month" stats    |
+| `Customer(userId, email)`                                                      | Duplicate-email warning, exact email filter               |
+| `Customer(userId, lastName, firstName, id)`                                    | Sort by name (50k customers: 58 ms → under 1 ms per page) |
+| `Customer` trigram GIN on `firstName`, `lastName`, `company`, `email`, `phone` | Search (decision 9)                                       |
+| `Customer(id, userId)` unique                                                  | Target of the composite ownership foreign keys            |
+| `ContactHistory(customerId, contactDate)`                                      | A customer's timeline; also covers the composite FK       |
+| `ContactHistory(userId, contactDate)`                                          | Dashboard "recent activity"                               |
+| `Note(customerId, createdAt)`, `Note(userId)`                                  | A customer's notes; user cascade                          |
+| `Reminder(userId, completed, dueDate)`                                         | Overdue / upcoming follow-ups on the dashboard            |
+| `Reminder(customerId, dueDate)`                                                | A customer's reminders; also covers the composite FK      |
 
 ## Migrations
 
 - `prisma/migrations/*_init` is the baseline; later migrations (e.g. `*_auth_sessions`) build on it.
+- Some migrations contain hand-written SQL Prisma can't generate: the `pg_trgm` extension
+  (`*_customer_search_indexes`) and column collations (`*_customer_name_collation`).
   Never edit a migration once it's committed: add a new one with `npm run db:migrate`.
 - The `*_init` baseline was regenerated from scratch when the project moved
   from Supabase to a local Docker database, since no deployed database depended on the old history.

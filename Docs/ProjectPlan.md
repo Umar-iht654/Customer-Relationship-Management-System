@@ -456,15 +456,16 @@ Planned fields:
 
 ---
 
-### Customers
+### Customers (implemented)
 
-| Method | Route                | Purpose                                  |
-| ------ | -------------------- | ---------------------------------------- |
-| GET    | `/api/customers`     | Get all customers for the logged-in user |
-| GET    | `/api/customers/:id` | Get one customer                         |
-| POST   | `/api/customers`     | Create a new customer                    |
-| PUT    | `/api/customers/:id` | Update a customer                        |
-| DELETE | `/api/customers/:id` | Delete a customer                        |
+| Method | Route                              | Purpose                                                       |
+| ------ | ---------------------------------- | ------------------------------------------------------------- |
+| GET    | `/api/v1/customers`                | List with search, status/source/email filters, sorting, paging |
+| GET    | `/api/v1/customers/:id`            | Get one customer                                              |
+| POST   | `/api/v1/customers`                | Create a new customer (warns on duplicate email)              |
+| PATCH  | `/api/v1/customers/:id`            | Update a customer (partial; was PUT in the original plan)     |
+| DELETE | `/api/v1/customers/:id`            | Move a customer to the trash (soft delete)                    |
+| POST   | `/api/v1/customers/:id/restore`    | Restore a customer from the trash                             |
 
 ---
 

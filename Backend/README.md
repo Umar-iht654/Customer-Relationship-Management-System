@@ -115,6 +115,50 @@ request checks its session is still active.
 Settings (token lifetimes, cookie `Secure`/`SameSite`) are documented in `.env.example`. In
 production the API refuses to start with insecure cookies or the example secret.
 
+## Customers
+
+All routes require an access token and only ever see the logged-in user's customers; another user's
+customer id returns `404`.
+
+| Endpoint                      | Purpose                                                    |
+| ----------------------------- | ---------------------------------------------------------- |
+| `GET /customers`              | List with search, filters, sorting and paging              |
+| `POST /customers`             | Create                                                     |
+| `GET /customers/:id`          | One customer                                               |
+| `PATCH /customers/:id`        | Update only the fields sent; `null` or `""` clears a field |
+| `DELETE /customers/:id`       | Move to the trash (soft delete; history is kept)           |
+| `POST /customers/:id/restore` | Bring back from the trash                                  |
+
+**Listing** (`GET /customers`):
+
+| Parameter           | Example                | Meaning                                                                 |
+| ------------------- | ---------------------- | ----------------------------------------------------------------------- |
+| `q`                 | `jane doe`             | Contains-search over name, company, email, phone; every word must match |
+| `status`            | `WON,LOST` or repeated | Only these pipeline stages                                              |
+| `source`            | `REFERRAL`             | Only these sources                                                      |
+| `email`             | `jane@acme.com`        | Exact email (any case), e.g. to check for duplicates while typing       |
+| `deleted`           | `true`                 | List the trash instead of active customers                              |
+| `sort` / `order`    | `name` / `asc`         | `createdAt` (default), `updatedAt`, `name`, `company`, `status`         |
+| `page` / `pageSize` | `2` / `50`             | Paging; 20 per page by default, 100 max                                 |
+
+The response is `{ data: [...], meta: { page, pageSize, total, totalPages } }`. Dates sort newest first
+by default, everything else A→Z. Customers without a company sort last.
+
+**Duplicate emails** are allowed (colleagues can share an inbox), but create, update and restore
+responses then include a warning the frontend should show:
+
+```json
+"warnings": [{
+  "code": "DUPLICATE_EMAIL",
+  "message": "jane@acme.com is already used by another customer: Jane Doe",
+  "details": { "email": "jane@acme.com", "customers": [{ "id": "…", "firstName": "Jane", "lastName": "Doe" }] }
+}]
+```
+
+Deleted customers and other users' customers never trigger it. See
+[`Docs/databaseDesign.md`](../Docs/databaseDesign.md) (decisions 8 and 9) for how search and sorting
+are indexed.
+
 ## Browser tests
 
 `npm test` exercises the API over HTTP, but it can't show what a **browser** does with cookies,
