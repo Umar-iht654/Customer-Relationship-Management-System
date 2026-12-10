@@ -126,7 +126,7 @@ npm run dev
    * ✅ Contact history: record, view, update and soft-delete interactions; timeline and activity feed with type/date filters, chronological ordering and cursor paging.
    * Customer profiles and notes.
 6. Add follow-up reminders and pipeline status updates.
-7. Build the dashboard with CRM statistics.
+7. ✅ Build the dashboard with CRM statistics (customer totals and win rate, status and source breakdowns, new-customer and interaction trends in the user's time zone, most-contacted customers, customers needing follow-up, recent activity). Reminder metrics follow with the reminders feature.
 8. Deploy the project.
 
 ---
@@ -170,7 +170,7 @@ A living list, kept up to date as the project develops. Most limitations are del
 | Search results follow the chosen sort, not relevance | The best match isn't necessarily first | Rank by trigram similarity when a search term is given |
 | Duplicate detection only compares exact email addresses | The same person entered twice with a different or missing email isn't flagged | Fuzzy matching on name, phone and company |
 | The trash can't be emptied and deleted customers are never purged | Deleted customers stay in the database indefinitely; no way to permanently erase one person's data (GDPR right to erasure) | Permanent delete from the trash, plus automatic purge after N days |
-| Pipeline status changes aren't recorded | No history of when a customer moved between stages, so no conversion or time-in-stage analytics | A status history table written on every status change |
+| Pipeline status changes aren't recorded | No history of when a customer moved between stages: the dashboard's win rate and pipeline counts are a snapshot of now, so "won this month", conversion over a period and time-in-stage can't be reported, and status changes don't appear in recent activity | A status history table written on every status change |
 | Customer list uses offset (page-number) paging | Deep pages get slower, and customers added while paging can shift results between pages | Cursor paging, as contact history already uses, if the list becomes infinite-scroll |
 | Concurrent edits: last write wins | Two people editing the same customer can overwrite each other's changes silently | Optimistic concurrency with `updatedAt` or an `ETag` |
 
@@ -194,7 +194,18 @@ A living list, kept up to date as the project develops. Most limitations are del
 | No deployment or continuous delivery yet | CI checks every change, but nothing is deployed automatically | Choose a host and add a deploy job |
 | No monitoring, metrics or log aggregation | Logs are structured JSON but only go to stdout | Ship logs to a log service; add health-check alerts and basic metrics |
 | API docs (`/api/v1/docs`) are public in every environment | Anyone can read the API description (it contains no secrets or data) | Decide whether to disable or protect them in production |
-| `User.timezone` is stored but not used yet | No effect until dashboard and reminder features use it | Used by the dashboard and reminders work |
+| `User.timezone` can only be set at registration | There's no endpoint to change it, so a user who moves (or picked the wrong zone) gets dashboard buckets in the wrong time zone | A profile-update endpoint |
+| Time zones are interpreted by PostgreSQL | A zone accepted by Node at registration but missing from the database's time zone data (e.g. a very new zone) would make dashboard queries fail for that user | Validate against `pg_timezone_names` at registration, or keep the database's time zone data updated |
+
+#### Dashboard
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| Computed live on every request | Fast at small-business scale (under ~40 ms per query for an account with 100k interactions), but cost grows with account size and every page load recomputes | Short-lived caching, or pre-aggregated daily counts |
+| Comparisons use a partial current period | `30d` includes today so far but compares with 30 complete days, which slightly understates current activity early in the day | Compare like-for-like (same time of day), or mark the current bucket as partial in the UI |
+| No reminder metrics | Overdue and upcoming follow-ups aren't shown | Add with the reminders feature |
+| "Needs follow-up" ignores plans | A customer deliberately scheduled for later still appears | Exclude customers with an upcoming reminder once reminders exist |
+| Recent activity only covers interactions and new customers | Edits, status changes, deletions and restores don't appear | An activity log (and status history, above) |
 
 #### Testing
 

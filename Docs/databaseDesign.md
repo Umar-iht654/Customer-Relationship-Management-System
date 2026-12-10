@@ -273,6 +273,38 @@ With the bound, a page costs the same however far the user has scrolled. The exi
 and type/date filters; no new indexes were needed (first page of the 100k feed: ~3 ms; one customer's
 timeline: under 0.1 ms).
 
+### 11. Dashboard aggregation
+
+The dashboard is computed live from the tables on each request; there are no summary tables to keep in
+sync. Grouping by day, week or month in the user's time zone, filling empty buckets with zero, and
+finding each customer's latest contact need SQL that Prisma's query API can't express, so those queries
+are raw SQL through Prisma's tagged template (all values are bound parameters).
+
+Raw SQL doesn't apply the ownership and soft-delete rules automatically. Every dashboard query is built
+from one of two shared fragments ("the user's active customers" and "the user's visible interactions",
+which joins each interaction to its customer on `(id, userId)` and excludes deleted interactions and
+customers in the trash). The tests were checked by removing each filter in turn and confirming a test
+fails.
+
+Period boundaries are computed by Postgres in the user's time zone (`date_trunc` on local time, then
+converted back), so daylight-saving changes and month lengths are handled by the database.
+
+Measured on the heaviest realistic case, an account with 5,000 customers and 100,000 interactions over
+three years (600k interactions in the table):
+
+| Query (12-month period unless noted)                 | Time       |
+| ---------------------------------------------------- | ---------- |
+| Interactions vs previous period + distinct customers | ~38 ms     |
+| Interactions per month (series)                      | ~26 ms     |
+| Most contacted customers                             | ~18 ms     |
+| Needs follow-up (latest contact for 5,000 customers) | ~14 ms     |
+| Interactions, 30-day period                          | ~11 ms     |
+| Status / source breakdowns                           | ~5 ms each |
+
+The existing indexes serve all of these. A covering index on interactions was tested and not added: it
+was no faster in testing and would add ~44 MB. If accounts grow far beyond this, the next step is
+caching or pre-aggregated daily counts rather than more indexes.
+
 ## Indexes
 
 Postgres does not index foreign keys automatically. Each index below exists for a specific query.

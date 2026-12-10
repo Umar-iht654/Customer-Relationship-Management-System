@@ -191,6 +191,31 @@ GET /contact-history?limit=20&cursor=<nextCursor>   (same filters and order)  ..
 See decision 10 in [`Docs/databaseDesign.md`](../Docs/databaseDesign.md) for how the cursor query is
 kept fast at any depth.
 
+## Dashboard
+
+Read-only statistics for the logged-in user. Customers in the trash, deleted interactions and
+interactions with customers in the trash are excluded everywhere.
+
+| Endpoint                                                 | Contents                                                                                                                                                                                                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /dashboard/customers?period=`                       | Totals (customers, open pipeline, won, lost, win rate), new customers vs the previous period, new customers over time, breakdowns by status (pipeline order) and source (largest first)                                                     |
+| `GET /dashboard/contact-history?period=&staleAfterDays=` | Interactions vs the previous period, distinct customers contacted, interactions over time, breakdown by type, top 5 most contacted, and open-pipeline customers with no contact for `staleAfterDays` (default 30; top 5 plus a total count) |
+| `GET /dashboard/activity?limit=`                         | Interactions and newly added customers, merged newest first (default 10, max 50)                                                                                                                                                            |
+
+**Periods** (`period`, default `30d`): `7d` and `30d` (daily buckets), `12w` (weekly, Monday start) and
+`12m` (monthly). Each includes the current day, week or month so far, and "previous" is the same length
+immediately before. Boundaries and buckets use the user's `timezone`, so an interaction at 23:30 in
+London counts on the London date. `period` in the response gives the exact `from`, `to` and
+`previousFrom`.
+
+**Charts:** series (`newCustomersOverTime`, `overTime`) contain one entry per bucket, oldest first, with
+`bucket` as the local start date (`YYYY-MM-DD`) and empty buckets as `0`, ready to plot. Ratios
+(`share`, `winRate`, `change`) are 0-1 with 3 decimals; `winRate` and `change` are `null` when undefined
+(no closed deals, or nothing in the previous period).
+
+See decision 11 in [`Docs/databaseDesign.md`](../Docs/databaseDesign.md) for how the statistics are
+computed and their measured cost.
+
 ## Browser tests
 
 `npm test` exercises the API over HTTP, but it can't show what a **browser** does with cookies,

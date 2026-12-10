@@ -508,9 +508,16 @@ Implemented:
 
 ### Dashboard
 
-| Method | Route                  | Purpose                  |
-| ------ | ---------------------- | ------------------------ |
-| GET    | `/api/dashboard/stats` | Get dashboard statistics |
+Implemented as three endpoints (originally planned as a single `/api/dashboard/stats`), so each
+dashboard section loads independently:
+
+| Method | Route                                 | Purpose                                                       |
+| ------ | ------------------------------------- | ------------------------------------------------------------- |
+| GET    | `/api/v1/dashboard/customers`         | Totals, win rate, new customers, status and source breakdowns |
+| GET    | `/api/v1/dashboard/contact-history`   | Interaction trends, types, most contacted, needs follow-up    |
+| GET    | `/api/v1/dashboard/activity`          | Recent interactions and new customers                         |
+
+Reminder metrics (overdue and upcoming follow-ups) will be added with the reminders feature.
 
 ---
 
