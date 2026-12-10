@@ -32,7 +32,9 @@ This CRM system provides a central place to manage customer relationships. Users
 
 | Area           | Technology                                                    |
 | -------------- | ------------------------------------------------------------- |
-| Frontend       | React, JavaScript, Tailwind CSS                               |
+| Frontend       | React 19, TypeScript, Vite, Tailwind CSS                      |
+| Data fetching  | TanStack Query, typed API client generated from OpenAPI       |
+| Routing        | React Router                                                  |
 | Backend        | Node.js, Express 5, TypeScript                                |
 | Database       | PostgreSQL 18 (Docker for local development)                  |
 | ORM            | Prisma 7                                                      |
@@ -40,6 +42,7 @@ This CRM system provides a central place to manage customer relationships. Users
 | Authentication | JWT access tokens, rotating refresh tokens, argon2id hashing  |
 | Logging        | pino (structured JSON logs with request IDs)                  |
 | Testing        | Vitest, Supertest (integration tests against a real database) |
+| Frontend tests | Vitest, Testing Library, MSW (mock API)                       |
 | CI             | GitHub Actions                                                |
 | Charts         | Recharts                                                      |
 | API            | REST API (`/api/v1`)                                          |
@@ -76,7 +79,7 @@ Every record belongs to a user, and the database itself prevents records from be
 
 ```
 Backend/    REST API (TypeScript, Express, Prisma) — see Backend/README.md
-Frontend/   React app (Vite, Tailwind CSS)
+Frontend/   React app (TypeScript, Vite, Tailwind CSS) — see Frontend/README.md
 Docs/       Project plan and database design
 .github/    CI workflows
 ```
@@ -107,11 +110,15 @@ Run `npm run check` before pushing (type-check, lint, formatting and tests). The
 
 ### Frontend
 
+Requirements: Node.js 22.22+ (24 recommended), with the backend running.
+
 ```bash
 cd Frontend
 npm install
-npm run dev
+npm run dev          # app on http://localhost:5173
 ```
+
+API types are generated from the backend's OpenAPI document: run `npm run api:generate` in `Frontend/` after changing the API. Run `npm run check` before pushing. Scripts, structure and conventions are in [`Frontend/README.md`](Frontend/README.md).
 
 ---
 
