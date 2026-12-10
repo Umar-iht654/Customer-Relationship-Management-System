@@ -1,0 +1,224 @@
+# Database Design
+
+PostgreSQL 18, managed with Prisma 7. The source of truth is
+[`Backend/prisma/schema.prisma`](../Backend/prisma/schema.prisma); this document explains _why_ it looks
+the way it does.
+
+## Entity overview
+
+```
+User ─┬─< Session                       (refresh tokens)
+      └─< Customer ─┬─< ContactHistory
+                    ├─< Note
+                    └─< Reminder
+```
+
+Every business row carries the owning `userId`. Child rows (`ContactHistory`, `Note`, `Reminder`) carry
+both `userId` and `customerId`.
+
+| Model            | Purpose                                                   |
+| ---------------- | --------------------------------------------------------- |
+| `User`           | Account, login details, business name, time zone          |
+| `Session`        | One row per issued refresh token (rotation + revocation)  |
+| `Customer`       | A lead or client, with pipeline `status` and `source`     |
+| `ContactHistory` | A logged interaction (call, email, meeting, message, ...) |
+| `Note`           | Free-text note on a customer                              |
+| `Reminder`       | Follow-up task with a due date                            |
+
+## Fields
+
+All `id` columns are UUIDv7 (`uuid`), all timestamps are `timestamptz`. `?` marks an optional field.
+
+### User
+
+Stores account information.
+
+| Field          | Type             | Notes                                       |
+| -------------- | ---------------- | ------------------------------------------- |
+| `id`           | uuid             | Primary key                                 |
+| `name`         | varchar(100)     |                                             |
+| `businessName` | varchar(150)     |                                             |
+| `email`        | varchar(254)     | Unique, always lower case                   |
+| `passwordHash` | text             | argon2id hash, never returned by the API    |
+| `timezone`     | varchar(64)      | IANA name, default `UTC`                    |
+| `createdAt`    | timestamptz      |                                             |
+| `updatedAt`    | timestamptz      |                                             |
+
+### Session
+
+Stores refresh-token sessions (see [decision 6](#6-refresh-token-sessions)).
+
+| Field       | Type         | Notes                                         |
+| ----------- | ------------ | --------------------------------------------- |
+| `id`        | uuid         | Primary key                                   |
+| `userId`    | uuid         | → `User`, cascade delete                      |
+| `familyId`  | uuid         | Groups the tokens produced by one login       |
+| `tokenHash` | char(64)     | Unique SHA-256 of the refresh token           |
+| `expiresAt` | timestamptz  |                                               |
+| `revokedAt` | timestamptz? | Set on rotation, logout or theft detection    |
+| `userAgent` | varchar(512)? | For "active sessions" display                |
+| `ipAddress` | varchar(45)? | IPv4 or IPv6                                  |
+| `createdAt` | timestamptz  |                                               |
+
+### Customer
+
+Stores customer information and current pipeline status.
+
+| Field       | Type            | Notes                                                                       |
+| ----------- | --------------- | --------------------------------------------------------------------------- |
+| `id`        | uuid            | Primary key                                                                 |
+| `userId`    | uuid            | Owner → `User`, cascade delete                                              |
+| `firstName` | varchar(100)    |                                                                             |
+| `lastName`  | varchar(100)    |                                                                             |
+| `email`     | varchar(254)?   | Lower case; duplicates allowed (API warns)                                  |
+| `phone`     | varchar(50)?    |                                                                             |
+| `company`   | varchar(150)?   |                                                                             |
+| `status`    | CustomerStatus  | `NEW_LEAD` (default), `CONTACTED`, `INTERESTED`, `PROPOSAL_SENT`, `WON`, `LOST` |
+| `source`    | CustomerSource  | `WEBSITE`, `REFERRAL`, `INSTAGRAM`, `EMAIL`, `PHONE`, `WALK_IN`, `OTHER` (default) |
+| `createdAt` | timestamptz     |                                                                             |
+| `updatedAt` | timestamptz     |                                                                             |
+| `deletedAt` | timestamptz?    | Soft delete                                                                 |
+
+### ContactHistory
+
+Stores customer interactions.
+
+| Field         | Type         | Notes                                                    |
+| ------------- | ------------ | -------------------------------------------------------- |
+| `id`          | uuid         | Primary key                                              |
+| `userId`      | uuid         | Owner → `User`                                           |
+| `customerId`  | uuid         | (`customerId`, `userId`) → `Customer`, cascade delete    |
+| `type`        | ContactType  | `CALL`, `EMAIL`, `MEETING`, `MESSAGE`, `OTHER`           |
+| `summary`     | text         | What was discussed                                       |
+| `outcome`     | text?        | Result of the interaction                                |
+| `contactDate` | timestamptz  | When the interaction happened (not when it was logged)   |
+| `createdAt`   | timestamptz  |                                                          |
+| `updatedAt`   | timestamptz  |                                                          |
+| `deletedAt`   | timestamptz? | Soft delete                                              |
+
+### Note
+
+Stores notes linked to customers.
+
+| Field        | Type         | Notes                                                 |
+| ------------ | ------------ | ----------------------------------------------------- |
+| `id`         | uuid         | Primary key                                           |
+| `userId`     | uuid         | Owner → `User`                                        |
+| `customerId` | uuid         | (`customerId`, `userId`) → `Customer`, cascade delete |
+| `content`    | text         |                                                       |
+| `createdAt`  | timestamptz  |                                                       |
+| `updatedAt`  | timestamptz  |                                                       |
+| `deletedAt`  | timestamptz? | Soft delete                                           |
+
+### Reminder
+
+Stores follow-up reminders.
+
+| Field        | Type         | Notes                                                 |
+| ------------ | ------------ | ----------------------------------------------------- |
+| `id`         | uuid         | Primary key                                           |
+| `userId`     | uuid         | Owner → `User`                                        |
+| `customerId` | uuid         | (`customerId`, `userId`) → `Customer`, cascade delete |
+| `title`      | varchar(200) |                                                       |
+| `dueDate`    | timestamptz  |                                                       |
+| `completed`  | boolean      | Default `false`                                       |
+| `createdAt`  | timestamptz  |                                                       |
+| `updatedAt`  | timestamptz  |                                                       |
+| `deletedAt`  | timestamptz? | Soft delete                                           |
+
+## Design decisions
+
+### 1. Data isolation is enforced by the database, not just the API
+
+The API scopes every query with `userId`. As a second line of defence, child tables reference their
+customer through a **composite foreign key**:
+
+```sql
+FOREIGN KEY ("customerId", "userId") REFERENCES "Customer"("id", "userId")
+```
+
+So a contact-history row owned by user A _cannot_ point at user B's customer. A bug in a service can't
+link data across accounts; Postgres rejects the insert. (`Customer` has `@@unique([id, userId])` purely
+to be the target of these keys.)
+
+`userId` is deliberately kept on child tables (rather than reached through `customer`) so per-user
+queries such as "recent activity across all customers" use an index without a join.
+
+### 2. Soft deletion
+
+`Customer`, `ContactHistory`, `Note` and `Reminder` have a nullable `deletedAt`.
+
+- "Delete" in the API sets `deletedAt`; the row and its history stay recoverable.
+- Repositories **must** filter `deletedAt: null` on every read. This is done explicitly in the repository
+  layer (not hidden in a Prisma extension) so it is visible and testable.
+- A soft-deleted customer hides its children because every child query goes through the customer.
+- Deleting a **User** is a real delete and cascades to everything they own (account deletion / GDPR).
+
+### 3. Identifiers: UUIDv7 stored as `uuid`
+
+- `uuid` is 16 bytes vs. ~37 for `text`, so indexes are smaller.
+- v7 UUIDs are time-ordered, so new rows append to the end of the primary-key index instead of
+  landing at random positions (faster inserts, less index bloat), and ids sort by creation time.
+- They are still unguessable enough that ids can be exposed in URLs (ownership is checked anyway).
+
+### 4. Time zones
+
+All timestamps are `timestamptz` (stored as UTC). `User.timezone` (IANA name, e.g. `Europe/London`)
+lets the dashboard decide what "today" and "overdue" mean for that user.
+
+### 5. Emails
+
+- Emails are lower-cased by the API before saving. A `CHECK (email = lower(email))` constraint on
+  `User` and `Customer` guarantees it, which makes the unique index on `User.email` effectively
+  case-insensitive.
+- `Customer.email` is **not** unique: duplicates are allowed, and the API returns a warning when a new or
+  updated customer shares an email with an existing one. `@@index([userId, email])` makes that check
+  cheap.
+
+### 6. Refresh-token sessions
+
+- Only a SHA-256 hash of each refresh token is stored (`tokenHash`), so a database leak doesn't leak
+  usable tokens.
+- Each refresh **rotates** the token: the old row is revoked (`revokedAt`) and a new one is created in
+  the same `familyId`.
+- If a revoked token is ever presented again, it was stolen and replayed, so the whole family is
+  revoked and the user has to log in again.
+- `expiresAt` is indexed so expired sessions can be purged in bulk.
+
+### 7. Length limits
+
+Short identity fields use `varchar(n)` limits that match the API's validation schemas (names 100,
+company 150, email 254, phone 50, reminder title 200). Long free text (`summary`, `outcome`, note
+`content`) uses `text`, capped by validation instead.
+
+## Indexes
+
+Postgres does not index foreign keys automatically. Each index below exists for a specific query.
+
+| Index                                         | Serves                                                 |
+| --------------------------------------------- | ------------------------------------------------------ |
+| `User(email)` unique                          | Login lookup, duplicate-account check                  |
+| `Session(tokenHash)` unique                   | Refresh-token lookup                                   |
+| `Session(userId)`, `Session(familyId)`        | Logout everywhere, revoke a token family               |
+| `Session(expiresAt)`                          | Purging expired sessions                               |
+| `Customer(userId, status)`                    | Customer list filtered by status, pipeline counts      |
+| `Customer(userId, createdAt)`                 | Customer list sorted by newest, "new this month" stats |
+| `Customer(userId, email)`                     | Duplicate-email warning                                |
+| `Customer(id, userId)` unique                 | Target of the composite ownership foreign keys         |
+| `ContactHistory(customerId, contactDate)`     | A customer's timeline; also covers the composite FK    |
+| `ContactHistory(userId, contactDate)`         | Dashboard "recent activity"                            |
+| `Note(customerId, createdAt)`, `Note(userId)` | A customer's notes; user cascade                       |
+| `Reminder(userId, completed, dueDate)`        | Overdue / upcoming follow-ups on the dashboard         |
+| `Reminder(customerId, dueDate)`               | A customer's reminders; also covers the composite FK   |
+
+Planned when customer search is built: a `pg_trgm` GIN index for `ILIKE '%term%'` name/company search,
+which a normal B-tree index can't serve.
+
+## Migrations
+
+- `prisma/migrations/*_init` is the baseline. It was regenerated from scratch when the project moved
+  from Supabase to a local Docker database, since no deployed database depended on the old history.
+- The baseline also contains hand-written `CHECK` constraints (emails), which `schema.prisma` can't
+  express. Prisma leaves them alone in later migrations.
+- CI applies all migrations to a fresh database and fails if `schema.prisma` has changes that no
+  migration covers.

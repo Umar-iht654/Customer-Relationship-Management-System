@@ -30,16 +30,20 @@ This CRM system provides a central place to manage customer relationships. Users
 
 ## Tech Stack
 
-| Area           | Technology                      |
-| -------------- | ------------------------------- |
-| Frontend       | React, JavaScript, Tailwind CSS |
-| Backend        | Node.js, Express.js             |
-| Database       | PostgreSQL                      |
-| ORM            | Prisma                          |
-| Authentication | JWT, bcrypt                     |
-| Charts         | Recharts                        |
-| API            | REST API                        |
-| Tools          | GitHub, VS Code, npm            |
+| Area           | Technology                                                    |
+| -------------- | ------------------------------------------------------------- |
+| Frontend       | React, JavaScript, Tailwind CSS                               |
+| Backend        | Node.js, Express 5, TypeScript                                |
+| Database       | PostgreSQL 18 (Docker for local development)                  |
+| ORM            | Prisma 7                                                      |
+| Validation     | Zod                                                           |
+| Authentication | JWT access tokens, rotating refresh tokens, argon2id hashing  |
+| Logging        | pino (structured JSON logs with request IDs)                  |
+| Testing        | Vitest, Supertest (integration tests against a real database) |
+| CI             | GitHub Actions                                                |
+| Charts         | Recharts                                                      |
+| API            | REST API (`/api/v1`)                                          |
+| Tools          | GitHub, VS Code, npm, Docker                                  |
 
 ---
 
@@ -57,20 +61,61 @@ This CRM system provides a central place to manage customer relationships. Users
 
 ## Database Models
 
-The application will use the following main models:
-
 * `User` — stores account and login details.
+* `Session` — stores refresh-token sessions so logins can be rotated and revoked.
 * `Customer` — stores customer information and current pipeline status.
 * `Note` — stores notes linked to customers.
 * `ContactHistory` — stores previous customer interactions.
 * `Reminder` — stores follow-up tasks and due dates.
 
+Every record belongs to a user, and the database itself prevents records from being linked across accounts. Deleted customers and their history are soft-deleted so they can be recovered. The full field reference, indexes and design decisions are in [`Docs/databaseDesign.md`](Docs/databaseDesign.md).
+
+---
+
+## Project Structure
+
+```
+Backend/    REST API (TypeScript, Express, Prisma) — see Backend/README.md
+Frontend/   React app (Vite, Tailwind CSS)
+Docs/       Project plan and database design
+.github/    CI workflows
+```
+
+---
+
+## Getting Started
+
+### Backend
+
+Requirements: Node.js 22.12+ (24 recommended) and Docker Desktop.
+
+```bash
+cd Backend
+cp .env.example .env
+npm install
+npm run db:up        # start PostgreSQL in Docker
+npm run db:deploy    # apply database migrations
+npm run db:seed      # optional demo data (demo@example.com / DemoPassword123!)
+npm run dev          # API on http://localhost:5000/api/v1
+```
+
+Run `npm run check` before pushing (type-check, lint, formatting and tests). The full script list and API conventions are in [`Backend/README.md`](Backend/README.md).
+
+### Frontend
+
+```bash
+cd Frontend
+npm install
+npm run dev
+```
+
 ---
 
 ## Development Plan
 
-1. Set up the React frontend and Express backend.
-2. Design the PostgreSQL database using Prisma.
+1. ✅ Set up the React frontend and Express backend.
+2. ✅ Design the PostgreSQL database using Prisma.
+   * ✅ Backend foundation: TypeScript, validation, error handling, logging, security middleware, automated tests and CI.
 3. Build user registration, login and protected routes.
 4. Implement customer CRUD functionality.
 5. Add customer profiles, notes and contact history.
