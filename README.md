@@ -137,7 +137,67 @@ The MVP will include authentication, customer management, customer profiles, not
 
 ---
 
-## Future Improvements
+## Known Limitations and Future Improvements
+
+A living list, kept up to date as the project develops. Most limitations are deliberate trade-offs for the current scale rather than bugs; each one notes what it affects and what would fix it. When an item is resolved, it is removed from this list and the fix is described in the commit message.
+
+### Known limitations
+
+#### Authentication and sessions
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| No password reset, password change or email verification | A user who forgets their password is locked out; anyone can register with an email they don't own | Email-based reset and verification flows; changing a password should revoke all other sessions |
+| Registration reveals whether an email already has an account (`409`) | Lets someone check if a given email is registered (rate-limited to 5 sign-ups per hour per IP) | Respond identically either way and send an email instead (needs email verification) |
+| The per-account login limit can be used to lock a user out | Ten deliberate wrong passwords block that account's logins for up to 15 minutes | Add CAPTCHA or progressive delays instead of a hard block; MFA reduces the need for strict limits |
+| Rate-limit counters are stored in memory | Counters reset on restart and are not shared between multiple API instances | Shared store (e.g. Redis) before scaling beyond one instance |
+| No multi-factor authentication | Password is the only factor | TOTP or passkeys |
+| A replayed refresh token within 10 seconds of rotation is treated as two tabs racing, not theft | A thief who replays within that window gets a `409` instead of triggering session revocation (they still receive no tokens) | Accept as-is, or shorten the window |
+| Expired sessions are only cleaned up when that user logs in again | Sessions and rotated refresh tokens of inactive users accumulate in the database | Scheduled cleanup job |
+| No cap on concurrent sessions per user | Unbounded session rows per account | Limit active sessions and revoke the oldest |
+| Every authenticated request checks the session in the database | One extra (indexed, primary-key) query per request, in exchange for instant logout and revocation | Short-lived cache if it ever shows up in profiling |
+| Single HS256 signing secret with no key rotation | Rotating `JWT_ACCESS_SECRET` logs everyone out | Key IDs (`kid`) with overlapping keys, or asymmetric keys |
+
+#### Customers
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| Phone search matches the text as typed | Searching `07700900123` doesn't find `+44 7700 900123` | Store a normalised digits-only phone column and search that too |
+| Search terms shorter than 3 characters can't use the trigram indexes | Very short searches scan all of that user's customers (still fast at small-business scale) | Accept, or require 3+ characters in the UI |
+| Search slows down after a large bulk import until autovacuum runs | About 2× slower searches for a while after importing many customers | Run `VACUUM` after imports (relevant once CSV import exists) |
+| Search results follow the chosen sort, not relevance | The best match isn't necessarily first | Rank by trigram similarity when a search term is given |
+| Duplicate detection only compares exact email addresses | The same person entered twice with a different or missing email isn't flagged | Fuzzy matching on name, phone and company |
+| The trash can't be emptied and deleted customers are never purged | Deleted customers stay in the database indefinitely; no way to permanently erase one person's data (GDPR right to erasure) | Permanent delete from the trash, plus automatic purge after N days |
+| Pipeline status changes aren't recorded | No history of when a customer moved between stages, so no conversion or time-in-stage analytics | A status history table written on every status change |
+| Offset-based paging | Deep pages get slower, and records added while paging can shift results between pages | Cursor-based paging for infinite scroll |
+| Concurrent edits: last write wins | Two people editing the same customer can overwrite each other's changes silently | Optimistic concurrency with `updatedAt` or an `ETag` |
+
+#### Data, infrastructure and operations
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| Data is owned per user; there are no teams or workspaces | Staff at the same business can't share customers | Add an Organisation model and move ownership to it (a significant migration: best done before real users exist) |
+| Name and company sorting requires ICU support in PostgreSQL (`und-x-icu`) | Migrations fail on a PostgreSQL build without ICU (all major hosted providers include it) | Check this when choosing a host |
+| No deployment or continuous delivery yet | CI checks every change, but nothing is deployed automatically | Choose a host and add a deploy job |
+| No monitoring, metrics or log aggregation | Logs are structured JSON but only go to stdout | Ship logs to a log service; add health-check alerts and basic metrics |
+| API docs (`/api/v1/docs`) are public in every environment | Anyone can read the API description (it contains no secrets or data) | Decide whether to disable or protect them in production |
+| `User.timezone` is stored but not used yet | No effect until dashboard and reminder features use it | Used by the dashboard and reminders work |
+
+#### Testing
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| Browser tests are optional and not run in CI | Cookie, CORS or security-header regressions are only caught when someone runs `npm run test:browser` | Add a CI job (Chromium only, to keep it fast) |
+| Browser tests have only run on Windows, where Playwright's WebKit ignores SameSite | SameSite behaviour in real Safari hasn't been verified | Run the browser tests on macOS or in Linux CI |
+| The integration tests and browser tests share the `crm_test` database | They can't run at the same time | Give the browser tests their own database |
+
+### Future improvements
+
+#### Next on the roadmap
+
+See the [Development Plan](#development-plan): customer profiles, notes and contact history; reminders and pipeline status; the dashboard (including the overdue and upcoming follow-up metrics, deferred until reminders exist); deployment; and the frontend.
+
+#### Product ideas
 
 * Drag-and-drop sales pipeline
 * Email reminders
