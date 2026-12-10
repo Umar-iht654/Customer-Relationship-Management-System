@@ -27,7 +27,17 @@
             return { readable: false, error: String(err) };
           }
         },
-        submitForm: (id) => document.getElementById(id).submit(),
+        /** Submits a hidden form: as a top-level navigation, or into a new iframe if `frameName` is given. */
+        submitForm(id, frameName) {
+          const form = document.getElementById(id);
+          if (frameName) {
+            const frame = document.createElement('iframe');
+            frame.name = frameName;
+            document.body.append(frame);
+            form.target = frameName;
+          }
+          form.submit();
+        },
       };
     </script>
   </body>

@@ -301,6 +301,13 @@ annotation instead of failing. Everything the API itself is responsible for is a
 browser: it sends `SameSite=Lax`, and the Origin check blocks every cross-origin attack, which is
 exactly what it exists for when a browser doesn't enforce SameSite.
 
+WebKit on Linux and macOS enforces SameSite, but Playwright's WebKit driver fails an internal assertion
+when a cross-site form POST navigates the whole tab to the API: the cross-site hop and the API's
+`Cross-Origin-Opener-Policy` header each start a process swap, and the second begins before the first
+has committed. There the cross-site form is submitted into an iframe instead. SameSite=Lax withholds the
+cookie from a cross-site POST in a frame just the same, so the check on the wire is unchanged; the
+API's 403 is read from the response because the frame isn't allowed to render it.
+
 ### Adding browser tests
 
 Add specs as `tests/browser/*.spec.ts`. Code inside `page.evaluate` runs in the browser and can call

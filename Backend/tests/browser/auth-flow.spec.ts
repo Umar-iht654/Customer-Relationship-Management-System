@@ -49,7 +49,7 @@ declare global {
         path: string,
         body?: unknown,
       ): Promise<{ readable: boolean; status?: number; text?: string; error?: string }>;
-      submitForm(id: string): void;
+      submitForm(id: string, frameName?: string): void;
     };
   }
 }
@@ -67,6 +67,16 @@ let email = '';
  */
 const isWindowsWebKit = (browserName: string) =>
   browserName === 'webkit' && process.platform === 'win32';
+
+/**
+ * WebKit on other platforms can't follow a cross-site form POST to the API as a top-level
+ * navigation under Playwright: the cross-site hop and the API's Cross-Origin-Opener-Policy
+ * header each start a process swap, and Playwright's WebKit driver fails an internal
+ * assertion ("Assertion error") when the second begins before the first has committed.
+ * There the form is submitted into an iframe instead, which never swaps processes;
+ * SameSite=Lax withholds the cookie from a cross-site POST in a frame just the same.
+ */
+const CROSS_SITE_FORM_FRAME = 'csrf-frame';
 
 /**
  * Chromium and Firefox are known to enforce SameSite, so they must. For WebKit (whose
@@ -355,16 +365,26 @@ test.describe('other origins', () => {
       const fetched = await attacker.evaluate(() => window.attack.post('/auth/logout'));
       expect(fetched.readable).toBe(false);
     } else {
+      const inFrame = browserName === 'webkit'; // see CROSS_SITE_FORM_FRAME
       const formRequest = attacker.waitForRequest(`${API}/auth/logout`);
-      await attacker.evaluate(() => window.attack.submitForm('csrf-logout'));
-      const sentCookie = (await (await formRequest).allHeaders()).cookie ?? '';
+      await attacker.evaluate(([frameName]) => window.attack.submitForm('csrf-logout', frameName), [
+        inFrame ? CROSS_SITE_FORM_FRAME : undefined,
+      ] as const);
+      const request = await formRequest;
+      const sentCookie = (await request.allHeaders()).cookie ?? '';
       if (mustEnforceSameSite(browserName) || storedSameSite === 'Lax') {
         expect(sentCookie).not.toContain(COOKIE);
       } else {
         noteSameSiteGap(browserName, `cookie sent cross-site: ${sentCookie.includes(COOKIE)}`);
       }
-      await attacker.waitForURL((url) => url.href.startsWith(`${API}/auth/`));
-      expect(await attacker.textContent('body')).toContain('FORBIDDEN');
+      if (inFrame) {
+        // The API's frame-ancestors/X-Frame-Options stop the frame rendering the answer,
+        // so check the API's 403 on the response itself.
+        expect((await request.response())?.status()).toBe(403);
+      } else {
+        await attacker.waitForURL((url) => url.href.startsWith(`${API}/auth/`));
+        expect(await attacker.textContent('body')).toContain('FORBIDDEN');
+      }
     }
 
     // Blocked in every browser, SameSite support or not: the session is untouched.
