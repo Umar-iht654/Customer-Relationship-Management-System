@@ -1,4 +1,7 @@
-function App() {
+import { Link } from 'react-router';
+
+/** Public home page describing the project. */
+export function LandingPage() {
   const features = [
     'Customer management',
     'Contact history tracking',
@@ -8,7 +11,7 @@ function App() {
     'Admin dashboard',
     'Search and filtering',
     'Secure authentication',
-  ]
+  ];
 
   const techStack = [
     'React',
@@ -18,7 +21,7 @@ function App() {
     'PostgreSQL',
     'Prisma',
     'JWT Auth',
-  ]
+  ];
 
   const plannedPages = [
     'Dashboard',
@@ -27,7 +30,7 @@ function App() {
     'Pipeline',
     'Reminders',
     'Login / Register',
-  ]
+  ];
 
   return (
     <main className="min-h-screen bg-slate-950 text-white">
@@ -43,10 +46,17 @@ function App() {
             </h1>
 
             <p className="mt-6 text-lg leading-8 text-slate-300">
-              A full-stack CRM web application designed to help small businesses
-              manage customers, track conversations, schedule follow-ups and
-              monitor sales pipeline activity from one central dashboard.
+              A full-stack CRM web application designed to help small businesses manage customers,
+              track conversations, schedule follow-ups and monitor sales pipeline activity from one
+              central dashboard.
             </p>
+
+            <Link
+              to="/login"
+              className="mt-8 inline-flex rounded-lg bg-blue-500 px-5 py-2.5 font-medium text-white hover:bg-blue-400"
+            >
+              Log in
+            </Link>
 
             <div className="mt-8 flex flex-wrap gap-3">
               <span className="rounded-full bg-slate-800 px-4 py-2 text-sm text-slate-300">
@@ -69,27 +79,26 @@ function App() {
           <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
             <h2 className="text-xl font-semibold text-white">Problem</h2>
             <p className="mt-4 text-sm leading-6 text-slate-400">
-              Small businesses often manage customers using spreadsheets, notes,
-              emails or scattered messages. This makes it easy to lose track of
-              leads, forget follow-ups and miss sales opportunities.
+              Small businesses often manage customers using spreadsheets, notes, emails or scattered
+              messages. This makes it easy to lose track of leads, forget follow-ups and miss sales
+              opportunities.
             </p>
           </div>
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
             <h2 className="text-xl font-semibold text-white">Solution</h2>
             <p className="mt-4 text-sm leading-6 text-slate-400">
-              This CRM provides one place to store customer records, log contact
-              history, add notes, schedule reminders and update each customer’s
-              status through a simple sales pipeline.
+              This CRM provides one place to store customer records, log contact history, add notes,
+              schedule reminders and update each customer’s status through a simple sales pipeline.
             </p>
           </div>
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
             <h2 className="text-xl font-semibold text-white">Goal</h2>
             <p className="mt-4 text-sm leading-6 text-slate-400">
-              The goal is to build a realistic, deployable full-stack application
-              that demonstrates frontend development, backend API design,
-              authentication, relational databases and dashboard features.
+              The goal is to build a realistic, deployable full-stack application that demonstrates
+              frontend development, backend API design, authentication, relational databases and
+              dashboard features.
             </p>
           </div>
         </section>
@@ -145,19 +154,14 @@ function App() {
         </section>
 
         <section className="mt-10 rounded-2xl border border-blue-500/20 bg-blue-500/10 p-6">
-          <h2 className="text-xl font-semibold text-blue-200">
-            Current Development Status
-          </h2>
+          <h2 className="text-xl font-semibold text-blue-200">Current Development Status</h2>
 
           <p className="mt-4 text-sm leading-6 text-blue-100/80">
-            The project is currently in the setup stage. The React frontend,
-            Express backend, Prisma ORM and PostgreSQL database are being
-            configured before building the main CRM features.
+            The project is currently in the setup stage. The React frontend, Express backend, Prisma
+            ORM and PostgreSQL database are being configured before building the main CRM features.
           </p>
         </section>
       </section>
     </main>
-  )
+  );
 }
-
-export default App

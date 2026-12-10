@@ -1,0 +1,5 @@
+{
+  // Solution file: `tsc -b` type-checks both projects. Editors pick the right one per file.
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+}

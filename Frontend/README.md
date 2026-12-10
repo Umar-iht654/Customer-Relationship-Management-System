@@ -1,0 +1,134 @@
+# CRM Frontend
+
+React single-page app for the CRM, written in TypeScript and built with Vite and Tailwind CSS.
+It talks to the API in [`../Backend`](../Backend/README.md) through a typed client generated
+from the API's OpenAPI document.
+
+## Getting started
+
+Requirements: Node.js 22.22+ (24 recommended), and the backend running locally (see its README).
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+```
+
+The app calls `http://localhost:5000/api/v1` by default. To use another API, copy `.env.example`
+to `.env` and set `VITE_API_BASE_URL`. The API only accepts requests from origins in its
+`CORS_ORIGINS` (default `http://localhost:5173`), so the dev server refuses to start on another port.
+
+With the backend's demo seed (`npm run db:seed` in Backend/) you can log in as
+`demo@example.com` / `DemoPassword123!`.
+
+## Scripts
+
+| Script                    | What it does                                                        |
+| ------------------------- | ------------------------------------------------------------------- |
+| `npm run dev`             | Dev server with hot reload                                          |
+| `npm run build`           | Type-check and build for production into `dist/`                    |
+| `npm run preview`         | Serve the production build locally                                  |
+| `npm test`                | Run the tests once (`test:watch` to re-run on change)               |
+| `npm run test:coverage`   | Tests with a coverage report in `coverage/`                         |
+| `npm run api:generate`    | Regenerate the API types from the backend (after API changes)       |
+| `npm run api:check`       | Fail if the API types are out of date with the backend (CI runs it) |
+| `npm run check`           | Type-check, lint, format check and tests: run before pushing        |
+| `npm run lint` / `format` | ESLint / Prettier (`lint:fix`, `format` fix issues)                 |
+
+## Project structure
+
+```
+src/
+  main.tsx               Entry point: providers + browser router
+  app/                   App wiring
+    routes.tsx           The route table (shared by the app and tests)
+    AppProviders.tsx     TanStack Query provider, session-ended handling, devtools
+    queryClient.ts       Query defaults (caching, which errors are retried)
+  api/                   Talking to the backend
+    client.ts            Typed API client: auth header, token refresh and retry
+    session.ts           In-memory access token and "session ended" events
+    errors.ts            ApiError (status, code, message, details, requestId)
+    types.ts             Readable aliases for the generated types (User, Customer, ...)
+    schema.gen.ts        Generated from the OpenAPI document: don't edit
+  features/<feature>/    One folder per feature (auth, customers, dashboard, landing):
+    api.ts               Query keys and API calls
+    hooks.ts             TanStack Query hooks used by components
+    *Page.tsx            Route components (and feature-specific components)
+  components/            Shared UI: layout/ (app shell), feedback/ (loading, error states)
+  pages/                 App-level pages that belong to no feature (404, route errors)
+  config/env.ts          Build-time configuration (VITE_* variables)
+  test/                  Test setup, mock API server (MSW), fixtures, render helpers
+openapi/openapi.json     Snapshot of the backend's OpenAPI document (generated)
+scripts/                 API type generation
+```
+
+Features import from `api/`, `components/` and `config/`, and may use another feature's hooks
+(e.g. `useSession` from auth); shared code never imports from a feature.
+
+## API types and client
+
+The backend generates its OpenAPI document from the same Zod schemas that validate requests.
+`npm run api:generate` reads that document straight from the backend source (no running API or
+database needed; the backend's dependencies must be installed) and writes
+`openapi/openapi.json` and `src/api/schema.gen.ts`. Commit both. CI fails if they're stale, so
+regenerate after changing the API.
+
+Calls are checked against the API at compile time: paths, path/query parameters, request bodies
+and response bodies.
+
+```ts
+import { api, unwrap } from '../../api/client.ts';
+
+const { data, meta } = await unwrap(api.GET('/customers', { params: { query: { q: 'smith' } } }));
+```
+
+`unwrap` returns the response body or throws an `ApiError`. Branch on `error.code` (the API's
+stable error codes), and show `error.message` (always safe to display).
+
+### Authentication
+
+- **Access token:** kept in memory only (`api/session.ts`), never in localStorage, and sent as
+  `Authorization: Bearer`.
+- **Refresh token:** an httpOnly cookie that page scripts can't read. On page load
+  `useSession()` exchanges it for an access token, which restores the session after a reload.
+- **Expired access token:** when a call fails with `TOKEN_EXPIRED`, the client refreshes once and
+  retries. Calls in flight share a single refresh, and a `REFRESH_CONFLICT` from another tab is
+  retried once.
+- **Session ended:** if the session is over (refresh rejected, or token revoked), every cached
+  query is dropped and `RequireAuth` sends the user to `/login`, then back afterwards.
+
+## Data fetching
+
+Server data lives in TanStack Query, not in component state or a global store. Each feature
+defines hierarchical query keys in its `api.ts` (`customerKeys.list(params)`), so related caches
+can be invalidated together after a mutation:
+
+```ts
+queryClient.invalidateQueries({ queryKey: customerKeys.lists() });
+```
+
+Queries are fresh for 30 seconds. Network failures and 5xx responses are retried twice. 4xx
+responses are not retried, because the same request would fail again. The React Query devtools
+are available in development (bottom-left button).
+
+## Routing
+
+React Router, configured in `src/app/routes.tsx`. Pages that need a signed-in user are nested
+under the `RequireAuth` layout route, then `AppLayout` (navigation and logout). Errors thrown
+while rendering a route show `RouteErrorPage` instead of a blank screen.
+
+## Testing
+
+[Vitest](https://vitest.dev) with jsdom, [Testing Library](https://testing-library.com) and
+[MSW](https://mswjs.io).
+
+- **Mocked API:** MSW intercepts `fetch`, so tests run the real API client, providers and routes
+  against a mock API.
+- **Default handlers:** `src/test/server.ts` describes a signed-out visitor. Override them per
+  test with `server.use(...)`, and use `apiError()` for responses in the API's error format.
+- **Unhandled requests fail:** a request with no handler fails the test.
+- **Typed fixtures:** fixtures in `src/test/fixtures.ts` use the generated API types, so they
+  break when the API changes.
+- **Whole-app rendering:** `renderApp('/path')` renders the whole app at a URL with a fresh query
+  cache, and returns Testing Library's helpers, a `userEvent` instance and the router.
+
+Put tests next to the code they test, as `*.test.ts(x)`.
