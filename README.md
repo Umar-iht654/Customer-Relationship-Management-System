@@ -101,6 +101,8 @@ npm run dev          # API on http://localhost:5000/api/v1
 
 Interactive API documentation is served at http://localhost:5000/api/v1/docs while the API is running.
 
+Optional real-browser tests of the login and cookie flow (Chromium, Firefox, WebKit) run with `npm run test:browser`; see the Browser tests section of the backend README.
+
 Run `npm run check` before pushing (type-check, lint, formatting and tests). The full script list and API conventions are in [`Backend/README.md`](Backend/README.md).
 
 ### Frontend

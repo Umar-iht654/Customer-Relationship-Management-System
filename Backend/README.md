@@ -21,19 +21,20 @@ Interactive API docs: **http://localhost:5000/api/v1/docs** (OpenAPI JSON at `/a
 
 ## Scripts
 
-| Script                        | What it does                                                 |
-| ----------------------------- | ------------------------------------------------------------ |
-| `npm run dev`                 | Start the API with reload on change                          |
-| `npm run build` / `npm start` | Compile to `dist/` / run the compiled build                  |
-| `npm test`                    | Run all tests (needs the Docker database running)            |
-| `npm run test:coverage`       | Tests with a coverage report in `coverage/`                  |
-| `npm run check`               | Type-check, lint, format check and tests: run before pushing |
-| `npm run lint` / `format`     | ESLint / Prettier (`lint:fix`, `format` fix issues)          |
-| `npm run db:migrate`          | Create and apply a migration after editing `schema.prisma`   |
-| `npm run db:reset`            | Drop the dev database, re-run all migrations and the seed    |
-| `npm run db:studio`           | Browse the data in Prisma Studio                             |
-| `npm run db:down`             | Stop the database (data is kept)                             |
-| `npm run secret`              | Generate a random value for `JWT_ACCESS_SECRET`              |
+| Script                        | What it does                                                           |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| `npm run dev`                 | Start the API with reload on change                                    |
+| `npm run build` / `npm start` | Compile to `dist/` / run the compiled build                            |
+| `npm test`                    | Run all tests (needs the Docker database running)                      |
+| `npm run test:coverage`       | Tests with a coverage report in `coverage/`                            |
+| `npm run test:browser`        | Optional real-browser auth tests (see [Browser tests](#browser-tests)) |
+| `npm run check`               | Type-check, lint, format check and tests: run before pushing           |
+| `npm run lint` / `format`     | ESLint / Prettier (`lint:fix`, `format` fix issues)                    |
+| `npm run db:migrate`          | Create and apply a migration after editing `schema.prisma`             |
+| `npm run db:reset`            | Drop the dev database, re-run all migrations and the seed              |
+| `npm run db:studio`           | Browse the data in Prisma Studio                                       |
+| `npm run db:down`             | Stop the database (data is kept)                                       |
+| `npm run secret`              | Generate a random value for `JWT_ACCESS_SECRET`                        |
 
 Tests use a separate `crm_test` database (see `.env.test`), so they never touch your dev data.
 
@@ -58,7 +59,8 @@ src/
     *.schemas.ts       Zod request schemas (types are inferred from these)
     *.openapi.ts       The module's paths in the API docs
 prisma/                schema.prisma, migrations, seed.ts
-tests/                 unit/ and integration/ (supertest against the real test database)
+tests/                 unit/ and integration/ (supertest against the real test database),
+                       browser/ (optional Playwright tests in real browsers)
 ```
 
 ## API conventions
@@ -112,5 +114,76 @@ request checks its session is still active.
 
 Settings (token lifetimes, cookie `Secure`/`SameSite`) are documented in `.env.example`. In
 production the API refuses to start with insecure cookies or the example secret.
+
+## Browser tests
+
+`npm test` exercises the API over HTTP, but it can't show what a **browser** does with cookies,
+CORS and redirects. `tests/browser` fills that gap: Playwright drives Chromium, Firefox and WebKit
+against the real API to check the auth flow end to end. These tests are **optional**: they're not part
+of `npm run check` or CI, so run them when you change anything around auth, cookies, CORS or security
+headers.
+
+### Running them
+
+```bash
+npm run test:browser:install   # once: downloads the three browsers (a few hundred MB, shared per machine)
+npm run db:up                  # the tests use the crm_test database
+npm run test:browser           # ~5 minutes; ~1 of that is a deliberate wait for a token to expire
+```
+
+Handy variations (anything after `--` goes to Playwright):
+
+```bash
+npm run test:browser -- --project=chromium        # one browser only
+npm run test:browser -- -g "CSRF"                 # tests whose name matches
+npm run test:browser -- --headed                  # watch the browsers work
+npx playwright show-trace test-results/browser/<test-folder>/trace.zip   # debug a failure
+```
+
+Don't run `npm test` at the same time: both suites wipe and reuse the `crm_test` database.
+
+### How it works
+
+The Playwright config starts four servers:
+
+| Server                    | Origin                  | Role                                                                    |
+| ------------------------- | ----------------------- | ----------------------------------------------------------------------- |
+| The API (`src/server.ts`) | `http://localhost:5055` | Real API on `crm_test`, access tokens shortened to 60s                  |
+| `pages/harness.html`      | `http://localhost:5199` | Stands in for the frontend; the only origin in `CORS_ORIGINS`           |
+| `pages/attacker.html`     | `http://localhost:7001` | Malicious page on the **same site** (the browser sends the cookie)      |
+| `pages/attacker.html`     | `http://127.0.0.1:7002` | Malicious page on a **different site** (SameSite keeps the cookie back) |
+
+The harness behaves like the future frontend: it keeps the access token in memory, calls the API with
+`credentials: 'include'`, and refreshes and retries on `TOKEN_EXPIRED`. Its `authedGet` function is a
+reference for the frontend's API client. Ports are fixed in `tests/browser/setup.ts` (and in the two
+HTML pages); 5199 is used instead of 5173 so the tests never clash with the Vite dev server.
+
+### What they check
+
+- The refresh cookie is `HttpOnly`, `SameSite=Lax`, scoped to `/api/v1/auth`, expires in 7 days,
+  is invisible to page scripts, and is only sent to auth routes.
+- Access tokens authenticate as the right user; refresh rotates the cookie; a page reload restores
+  the session; an expired access token is refreshed transparently.
+- Two tabs refreshing at the same moment don't log the user out.
+- Replaying a stolen, already-rotated refresh token revokes the session and logs the browser out.
+- Logout clears the cookie and ends the session.
+- Pages on other origins can't read API responses; a same-site page that _does_ get the cookie sent
+  (fetch and hidden-form CSRF) is rejected by the Origin check, confirmed against the database; a
+  cross-site page doesn't get the cookie at all.
+- The Swagger docs page renders under the Content Security Policy.
+
+### Known limitation: WebKit on Windows
+
+Playwright's WebKit build for Windows uses a different network stack from Safari on macOS/iOS and
+**ignores SameSite**. On Windows those assertions are recorded as an annotation ("known gap") instead
+of checked, and the cross-site attack uses `fetch` because that WebKit build crashes on cross-site
+form navigations. The Origin check still blocks every attack there, which is exactly what it exists
+for. Elsewhere (e.g. macOS) the tests check SameSite fully; this has only been run on Windows so far.
+
+### Adding browser tests
+
+Add specs as `tests/browser/*.spec.ts`. Code inside `page.evaluate` runs in the browser and can call
+`window.app` (harness) or `window.attack` (attacker page); extend those pages and their types in the
+spec when you need new calls. Use `dbScalar` from `setup.ts` to confirm effects on the server.
 
 See [`Docs/databaseDesign.md`](../Docs/databaseDesign.md) for the database design.

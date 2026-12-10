@@ -24,5 +24,6 @@
     "noEmit": true
   },
   "include": ["src", "tests", "prisma", "*.config.ts"],
-  "exclude": ["node_modules", "dist", "coverage"]
+  // tests/browser has its own tsconfig (adds DOM types for page code).
+  "exclude": ["node_modules", "dist", "coverage", "tests/browser"]
 }
