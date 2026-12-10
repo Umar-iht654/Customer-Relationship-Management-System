@@ -1,0 +1,31 @@
+# Local PostgreSQL for development and tests (the API itself runs on the host).
+#   npm run db:up    -> start and wait until healthy
+#   npm run db:down  -> stop (data is kept in the `pgdata` volume)
+#   docker compose down -v  -> stop and wipe all local data
+name: mini-crm
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: crm_local_password
+      POSTGRES_DB: crm_dev
+    ports:
+      # Host port 5433 avoids clashing with a natively installed Postgres on 5432.
+      # Bound to 127.0.0.1 so the database (whose local password is in this repo)
+      # isn't reachable from other machines on the network.
+      - '127.0.0.1:${POSTGRES_PORT:-5433}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql
+      # Runs once, on first start with an empty volume: creates crm_test.
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U crm -d crm_dev']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

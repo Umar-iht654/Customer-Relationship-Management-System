@@ -1,5 +1,18 @@
 node_modules
-# Keep environment variables out of version control
-.env
 
-/src/generated/prisma
+# Keep environment variables out of version control.
+# .env.example and .env.test hold only local/dev-safe values and ARE committed.
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Generated Prisma client (rebuilt by `npm install` / `npm run db:generate`)
+/src/generated
+
+# Build and test output
+/dist
+/coverage
+/test-results
+/playwright-report
+*.tsbuildinfo

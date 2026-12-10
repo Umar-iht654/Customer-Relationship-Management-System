@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Attacker page</title>
+    <!-- Served on a same-site and a cross-site origin by tests/browser (see setup.ts). -->
+  </head>
+  <body>
+    <p>Malicious page</p>
+    <!-- Classic CSRF: a hidden form that POSTs to the API with no JavaScript involved. -->
+    <form id="csrf-logout" method="POST" action="http://localhost:5055/api/v1/auth/logout"></form>
+    <form id="csrf-refresh" method="POST" action="http://localhost:5055/api/v1/auth/refresh"></form>
+    <script>
+      const API = 'http://localhost:5055/api/v1';
+      window.attack = {
+        /** fetch with the victim's cookies; returns what JS can see. */
+        async post(path, body) {
+          try {
+            const res = await fetch(API + path, {
+              method: 'POST',
+              credentials: 'include',
+              headers: body ? { 'Content-Type': 'application/json' } : {},
+              body: body ? JSON.stringify(body) : undefined,
+            });
+            return { readable: true, status: res.status, text: await res.text() };
+          } catch (err) {
+            return { readable: false, error: String(err) };
+          }
+        },
+        /** Submits a hidden form: as a top-level navigation, or into a new iframe if `frameName` is given. */
+        submitForm(id, frameName) {
+          const form = document.getElementById(id);
+          if (frameName) {
+            const frame = document.createElement('iframe');
+            frame.name = frameName;
+            document.body.append(frame);
+            form.target = frameName;
+          }
+          form.submit();
+        },
+      };
+    </script>
+  </body>
+</html>

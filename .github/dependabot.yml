@@ -1,0 +1,22 @@
+# Weekly pull requests for outdated or vulnerable dependencies. Each one runs Backend CI.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /Backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # One PR for routine minor/patch updates instead of one per package.
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Prisma's CLI, client and adapter must move together and are pinned to the same
+      # exact version; upgrade them deliberately rather than via automated PRs.
+      - dependency-name: "prisma"
+      - dependency-name: "@prisma/*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

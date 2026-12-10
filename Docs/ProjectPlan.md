@@ -438,25 +438,34 @@ Planned fields:
 
 ## Planned API Routes
 
-### Authentication
+> All routes are served under `/api/v1` (e.g. `/api/v1/auth/login`); the `/api` paths below are the
+> original plan. The up-to-date reference is the generated documentation at `/api/v1/docs`.
 
-| Method | Route                | Purpose                  |
-| ------ | -------------------- | ------------------------ |
-| POST   | `/api/auth/register` | Register a new user      |
-| POST   | `/api/auth/login`    | Log in a user            |
-| GET    | `/api/auth/me`       | Get current user details |
+### Authentication (implemented)
+
+| Method | Route                                | Purpose                                        |
+| ------ | ------------------------------------ | ---------------------------------------------- |
+| POST   | `/api/v1/auth/register`              | Register a new user (and log in)               |
+| POST   | `/api/v1/auth/login`                 | Log in a user                                  |
+| POST   | `/api/v1/auth/refresh`               | Rotate the refresh token, get a new access one |
+| POST   | `/api/v1/auth/logout`                | Log out of this session                        |
+| POST   | `/api/v1/auth/logout-all`            | Log out of every session                       |
+| GET    | `/api/v1/auth/me`                    | Get current user details                       |
+| GET    | `/api/v1/auth/sessions`              | List active sessions                           |
+| DELETE | `/api/v1/auth/sessions/:sessionId`   | Log out a specific session                     |
 
 ---
 
-### Customers
+### Customers (implemented)
 
-| Method | Route                | Purpose                                  |
-| ------ | -------------------- | ---------------------------------------- |
-| GET    | `/api/customers`     | Get all customers for the logged-in user |
-| GET    | `/api/customers/:id` | Get one customer                         |
-| POST   | `/api/customers`     | Create a new customer                    |
-| PUT    | `/api/customers/:id` | Update a customer                        |
-| DELETE | `/api/customers/:id` | Delete a customer                        |
+| Method | Route                              | Purpose                                                       |
+| ------ | ---------------------------------- | ------------------------------------------------------------- |
+| GET    | `/api/v1/customers`                | List with search, status/source/email filters, sorting, paging |
+| GET    | `/api/v1/customers/:id`            | Get one customer                                              |
+| POST   | `/api/v1/customers`                | Create a new customer (warns on duplicate email)              |
+| PATCH  | `/api/v1/customers/:id`            | Update a customer (partial; was PUT in the original plan)     |
+| DELETE | `/api/v1/customers/:id`            | Move a customer to the trash (soft delete)                    |
+| POST   | `/api/v1/customers/:id/restore`    | Restore a customer from the trash                             |
 
 ---
 
@@ -473,11 +482,16 @@ Planned fields:
 
 ### Contact History
 
-| Method | Route                                    | Purpose                            |
-| ------ | ---------------------------------------- | ---------------------------------- |
-| GET    | `/api/customers/:id/contact-history`     | Get contact history for a customer |
-| POST   | `/api/customers/:id/contact-history`     | Add a contact history entry        |
-| DELETE | `/api/contact-history/:contactHistoryId` | Delete a contact history entry     |
+Implemented:
+
+| Method | Route                                        | Purpose                                                   |
+| ------ | -------------------------------------------- | --------------------------------------------------------- |
+| GET    | `/api/v1/customers/:customerId/contact-history` | A customer's timeline (type/date filters, cursor paging) |
+| POST   | `/api/v1/customers/:customerId/contact-history` | Record an interaction                                  |
+| GET    | `/api/v1/contact-history`                    | Activity feed across all customers                        |
+| GET    | `/api/v1/contact-history/:id`                | Get one interaction                                       |
+| PATCH  | `/api/v1/contact-history/:id`                | Update an interaction (not in the original plan)          |
+| DELETE | `/api/v1/contact-history/:id`                | Delete an interaction (soft delete)                       |
 
 ---
 
@@ -494,9 +508,16 @@ Planned fields:
 
 ### Dashboard
 
-| Method | Route                  | Purpose                  |
-| ------ | ---------------------- | ------------------------ |
-| GET    | `/api/dashboard/stats` | Get dashboard statistics |
+Implemented as three endpoints (originally planned as a single `/api/dashboard/stats`), so each
+dashboard section loads independently:
+
+| Method | Route                                 | Purpose                                                       |
+| ------ | ------------------------------------- | ------------------------------------------------------------- |
+| GET    | `/api/v1/dashboard/customers`         | Totals, win rate, new customers, status and source breakdowns |
+| GET    | `/api/v1/dashboard/contact-history`   | Interaction trends, types, most contacted, needs follow-up    |
+| GET    | `/api/v1/dashboard/activity`          | Recent interactions and new customers                         |
+
+Reminder metrics (overdue and upcoming follow-ups) will be added with the reminders feature.
 
 ---
 

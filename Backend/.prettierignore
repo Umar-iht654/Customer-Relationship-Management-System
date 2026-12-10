@@ -1,0 +1,7 @@
+dist
+coverage
+src/generated
+prisma/migrations
+package-lock.json
+test-results
+playwright-report

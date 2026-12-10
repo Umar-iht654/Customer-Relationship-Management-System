@@ -1,0 +1,10 @@
+{
+  // Browser tests run code inside web pages (page.evaluate), so they need DOM types.
+  // Kept separate so DOM types never leak into the server code.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"]
+  },
+  "include": ["**/*.ts"],
+  "exclude": []
+}

@@ -30,16 +30,20 @@ This CRM system provides a central place to manage customer relationships. Users
 
 ## Tech Stack
 
-| Area           | Technology                      |
-| -------------- | ------------------------------- |
-| Frontend       | React, JavaScript, Tailwind CSS |
-| Backend        | Node.js, Express.js             |
-| Database       | PostgreSQL                      |
-| ORM            | Prisma                          |
-| Authentication | JWT, bcrypt                     |
-| Charts         | Recharts                        |
-| API            | REST API                        |
-| Tools          | GitHub, VS Code, npm            |
+| Area           | Technology                                                    |
+| -------------- | ------------------------------------------------------------- |
+| Frontend       | React, JavaScript, Tailwind CSS                               |
+| Backend        | Node.js, Express 5, TypeScript                                |
+| Database       | PostgreSQL 18 (Docker for local development)                  |
+| ORM            | Prisma 7                                                      |
+| Validation     | Zod                                                           |
+| Authentication | JWT access tokens, rotating refresh tokens, argon2id hashing  |
+| Logging        | pino (structured JSON logs with request IDs)                  |
+| Testing        | Vitest, Supertest (integration tests against a real database) |
+| CI             | GitHub Actions                                                |
+| Charts         | Recharts                                                      |
+| API            | REST API (`/api/v1`)                                          |
+| Tools          | GitHub, VS Code, npm, Docker                                  |
 
 ---
 
@@ -57,25 +61,72 @@ This CRM system provides a central place to manage customer relationships. Users
 
 ## Database Models
 
-The application will use the following main models:
-
 * `User` — stores account and login details.
+* `Session` — stores refresh-token sessions so logins can be rotated and revoked.
 * `Customer` — stores customer information and current pipeline status.
 * `Note` — stores notes linked to customers.
 * `ContactHistory` — stores previous customer interactions.
 * `Reminder` — stores follow-up tasks and due dates.
 
+Every record belongs to a user, and the database itself prevents records from being linked across accounts. Deleted customers and their history are soft-deleted so they can be recovered. The full field reference, indexes and design decisions are in [`Docs/databaseDesign.md`](Docs/databaseDesign.md).
+
+---
+
+## Project Structure
+
+```
+Backend/    REST API (TypeScript, Express, Prisma) — see Backend/README.md
+Frontend/   React app (Vite, Tailwind CSS)
+Docs/       Project plan and database design
+.github/    CI workflows
+```
+
+---
+
+## Getting Started
+
+### Backend
+
+Requirements: Node.js 22.12+ (24 recommended) and Docker Desktop.
+
+```bash
+cd Backend
+cp .env.example .env
+npm install
+npm run db:up        # start PostgreSQL in Docker
+npm run db:deploy    # apply database migrations
+npm run db:seed      # optional demo data (demo@example.com / DemoPassword123!)
+npm run dev          # API on http://localhost:5000/api/v1
+```
+
+Interactive API documentation is served at http://localhost:5000/api/v1/docs while the API is running.
+
+Optional real-browser tests of the login and cookie flow (Chromium, Firefox, WebKit) run with `npm run test:browser`; see the Browser tests section of the backend README.
+
+Run `npm run check` before pushing (type-check, lint, formatting and tests). The full script list and API conventions are in [`Backend/README.md`](Backend/README.md).
+
+### Frontend
+
+```bash
+cd Frontend
+npm install
+npm run dev
+```
+
 ---
 
 ## Development Plan
 
-1. Set up the React frontend and Express backend.
-2. Design the PostgreSQL database using Prisma.
-3. Build user registration, login and protected routes.
-4. Implement customer CRUD functionality.
+1. ✅ Set up the React frontend and Express backend.
+2. ✅ Design the PostgreSQL database using Prisma.
+   * ✅ Backend foundation: TypeScript, validation, error handling, logging, security middleware, automated tests and CI.
+3. ✅ Build user registration, login and protected routes (with refresh-token rotation, reuse detection, session management and rate limiting).
+4. ✅ Implement customer CRUD functionality (search, filtering, sorting, paging, soft delete with restore, duplicate-email warnings).
 5. Add customer profiles, notes and contact history.
+   * ✅ Contact history: record, view, update and soft-delete interactions; timeline and activity feed with type/date filters, chronological ordering and cursor paging.
+   * Customer profiles and notes.
 6. Add follow-up reminders and pipeline status updates.
-7. Build the dashboard with CRM statistics.
+7. ✅ Build the dashboard with CRM statistics (customer totals and win rate, status and source breakdowns, new-customer and interaction trends in the user's time zone, most-contacted customers, customers needing follow-up, recent activity). Reminder metrics follow with the reminders feature.
 8. Deploy the project.
 
 ---
@@ -88,7 +139,91 @@ The MVP will include authentication, customer management, customer profiles, not
 
 ---
 
-## Future Improvements
+## Known Limitations and Future Improvements
+
+A living list, kept up to date as the project develops. Most limitations are deliberate trade-offs for the current scale rather than bugs; each one notes what it affects and what would fix it. When an item is resolved, it is removed from this list and the fix is described in the commit message.
+
+### Known limitations
+
+#### Authentication and sessions
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| No password reset, password change or email verification | A user who forgets their password is locked out; anyone can register with an email they don't own | Email-based reset and verification flows; changing a password should revoke all other sessions |
+| Registration reveals whether an email already has an account (`409`) | Lets someone check if a given email is registered (rate-limited to 5 sign-ups per hour per IP) | Respond identically either way and send an email instead (needs email verification) |
+| The per-account login limit can be used to lock a user out | Ten deliberate wrong passwords block that account's logins for up to 15 minutes | Add CAPTCHA or progressive delays instead of a hard block; MFA reduces the need for strict limits |
+| Rate-limit counters are stored in memory | Counters reset on restart and are not shared between multiple API instances | Shared store (e.g. Redis) before scaling beyond one instance |
+| No multi-factor authentication | Password is the only factor | TOTP or passkeys |
+| A replayed refresh token within 10 seconds of rotation is treated as two tabs racing, not theft | A thief who replays within that window gets a `409` instead of triggering session revocation (they still receive no tokens) | Accept as-is, or shorten the window |
+| Expired sessions are only cleaned up when that user logs in again | Sessions and rotated refresh tokens of inactive users accumulate in the database | Scheduled cleanup job |
+| No cap on concurrent sessions per user | Unbounded session rows per account | Limit active sessions and revoke the oldest |
+| Every authenticated request checks the session in the database | One extra (indexed, primary-key) query per request, in exchange for instant logout and revocation | Short-lived cache if it ever shows up in profiling |
+| Single HS256 signing secret with no key rotation | Rotating `JWT_ACCESS_SECRET` logs everyone out | Key IDs (`kid`) with overlapping keys, or asymmetric keys |
+| The refresh cookie has no `__Secure-` name prefix | On HTTPS, a compromised sibling subdomain or plain-HTTP page could overwrite (not read) the cookie | Use the `__Secure-` prefix when `COOKIE_SECURE` is on |
+| Rate limits depend on `TRUST_PROXY` being set correctly | Set too low behind a proxy, all clients share one rate-limit bucket; set too high, clients can fake their IP to dodge limits | Covered by the deployment checklist in `Backend/README.md`; verify after deploying |
+| Clients can supply their own `X-Request-Id` | A client can choose the id its requests are logged under (only safe characters are accepted) | Prefix or replace client ids if log correlation must be trusted |
+
+#### Customers
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| Phone search matches the text as typed | Searching `07700900123` doesn't find `+44 7700 900123` | Store a normalised digits-only phone column and search that too |
+| Search terms shorter than 3 characters can't use the trigram indexes | Very short searches scan all of that user's customers (still fast at small-business scale) | Accept, or require 3+ characters in the UI |
+| Search slows down after a large bulk import until autovacuum runs | About 2× slower searches for a while after importing many customers | Run `VACUUM` after imports (relevant once CSV import exists) |
+| Search results follow the chosen sort, not relevance | The best match isn't necessarily first | Rank by trigram similarity when a search term is given |
+| Duplicate detection only compares exact email addresses | The same person entered twice with a different or missing email isn't flagged | Fuzzy matching on name, phone and company |
+| The trash can't be emptied and deleted customers are never purged | Deleted customers stay in the database indefinitely; no way to permanently erase one person's data (GDPR right to erasure) | Permanent delete from the trash, plus automatic purge after N days |
+| Pipeline status changes aren't recorded | No history of when a customer moved between stages: the dashboard's win rate and pipeline counts are a snapshot of now, so "won this month", conversion over a period and time-in-stage can't be reported, and status changes don't appear in recent activity | A status history table written on every status change |
+| Customer list uses offset (page-number) paging | Deep pages get slower, and customers added while paging can shift results between pages | Cursor paging, as contact history already uses, if the list becomes infinite-scroll |
+| Concurrent edits: last write wins | Two people editing the same customer can overwrite each other's changes silently | Optimistic concurrency with `updatedAt` or an `ETag` |
+
+#### Contact history
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| Deleted interactions can't be listed or restored | A mistakenly deleted interaction can only be recovered from the database | Restore endpoint and a `deleted=true` filter, as customers have |
+| No text search within interactions | Can't find "the call where they mentioned pricing" | Contains-search on summary and outcome (with trigram indexes if needed at scale) |
+| Cursor paging returns no total count | The UI can show "load more" but not "page 3 of 12" or "47 interactions" | Separate count endpoint, or a `total` on the first page only |
+| Recording an interaction doesn't update the customer | A `NEW_LEAD` stays `NEW_LEAD` after the first call, and the customer list has no "last contacted" column | Optionally advance the status and keep a `lastContactedAt` on the customer |
+| `contactDate` must include a time and time zone | A date-only value (`2026-12-10`) is rejected; the frontend must send a full timestamp | Accept date-only and interpret it in the user's `timezone` |
+| Interactions of customers in the trash are hidden everywhere | They don't count anywhere (including future dashboard stats) until the customer is restored | Intended; revisit if reporting needs them |
+
+#### Data, infrastructure and operations
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| Data is owned per user; there are no teams or workspaces | Staff at the same business can't share customers | Add an Organisation model and move ownership to it (a significant migration: best done before real users exist) |
+| Name and company sorting requires ICU support in PostgreSQL (`und-x-icu`) | Migrations fail on a PostgreSQL build without ICU (all major hosted providers include it) | Check this when choosing a host |
+| No deployment or continuous delivery yet | CI checks every change, but nothing is deployed automatically | Choose a host and add a deploy job |
+| No monitoring, metrics or log aggregation | Logs are structured JSON but only go to stdout | Ship logs to a log service; add health-check alerts and basic metrics |
+| API docs (`/api/v1/docs`) are public in every environment | Anyone can read the API description (it contains no secrets or data) | Decide whether to disable or protect them in production |
+| `User.timezone` can only be set at registration | There's no endpoint to change it, so a user who moves (or picked the wrong zone) gets dashboard buckets in the wrong time zone | A profile-update endpoint |
+| Time zone names must exist in both Node and PostgreSQL | Registration only accepts canonical IANA names (fixed offsets like `+05:00` are rejected because PostgreSQL reads them with the sign reversed), and all 418 of Node's names exist in PostgreSQL 18 today. If Node's time zone data gets ahead of the database's, a brand-new zone could make that user's dashboard fail | Validate against `pg_timezone_names` at registration, or keep the database's time zone data updated |
+
+#### Dashboard
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| Computed live on every request | Fast at small-business scale (under ~40 ms per query for an account with 100k interactions), but cost grows with account size and every page load recomputes | Short-lived caching, or pre-aggregated daily counts |
+| Comparisons use a partial current period | `30d` includes today so far but compares with 30 complete days, which slightly understates current activity early in the day | Compare like-for-like (same time of day), or mark the current bucket as partial in the UI |
+| No reminder metrics | Overdue and upcoming follow-ups aren't shown | Add with the reminders feature |
+| "Needs follow-up" ignores plans | A customer deliberately scheduled for later still appears | Exclude customers with an upcoming reminder once reminders exist |
+| Recent activity only covers interactions and new customers | Edits, status changes, deletions and restores don't appear | An activity log (and status history, above) |
+
+#### Testing
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| SameSite enforcement in real Safari hasn't been verified | Locally (Windows) Playwright's WebKit ignores SameSite; CI runs WebKit on Linux, which is still not Safari. The Origin check blocks cross-site requests either way | Run the browser tests on macOS (e.g. a `macos-latest` CI job) |
+| Locally, the integration tests and browser tests share the `crm_test` database | They can't run at the same time on one machine (CI runs them in separate jobs with separate databases) | Give the browser tests their own database |
+
+### Future improvements
+
+#### Next on the roadmap
+
+See the [Development Plan](#development-plan): customer profiles, notes and contact history; reminders and pipeline status; the dashboard (including the overdue and upcoming follow-up metrics, deferred until reminders exist); deployment; and the frontend.
+
+#### Product ideas
 
 * Drag-and-drop sales pipeline
 * Email reminders
