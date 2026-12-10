@@ -1,3 +1,4 @@
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
@@ -5,7 +6,7 @@ import { env } from './config/env.js';
 import { httpLogger } from './lib/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createRateLimiter } from './middleware/rateLimit.js';
-import { apiRouter } from './routes.js';
+import { createApiRouter } from './routes.js';
 
 /**
  * Builds the Express app without starting a server, so tests can drive it with
@@ -27,8 +28,9 @@ export function createApp(): Express {
   );
   app.use(createRateLimiter({ windowMs: 15 * 60 * 1000, limit: 500 }));
   app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
 
-  app.use('/api/v1', apiRouter);
+  app.use('/api/v1', createApiRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);

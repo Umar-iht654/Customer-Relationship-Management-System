@@ -3,6 +3,14 @@ export type ErrorCode =
   | 'BAD_REQUEST'
   | 'VALIDATION_ERROR'
   | 'UNAUTHORIZED'
+  /** Wrong email or password. Deliberately doesn't say which. */
+  | 'INVALID_CREDENTIALS'
+  /** Access token expired: call POST /auth/refresh, then retry the request. */
+  | 'TOKEN_EXPIRED'
+  /** Refresh token or session expired: the user must log in again. */
+  | 'SESSION_EXPIRED'
+  /** Another request just rotated this refresh token: retry once (the cookie is now updated). */
+  | 'REFRESH_CONFLICT'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
   | 'CONFLICT'
