@@ -482,11 +482,16 @@ Planned fields:
 
 ### Contact History
 
-| Method | Route                                    | Purpose                            |
-| ------ | ---------------------------------------- | ---------------------------------- |
-| GET    | `/api/customers/:id/contact-history`     | Get contact history for a customer |
-| POST   | `/api/customers/:id/contact-history`     | Add a contact history entry        |
-| DELETE | `/api/contact-history/:contactHistoryId` | Delete a contact history entry     |
+Implemented:
+
+| Method | Route                                        | Purpose                                                   |
+| ------ | -------------------------------------------- | --------------------------------------------------------- |
+| GET    | `/api/v1/customers/:customerId/contact-history` | A customer's timeline (type/date filters, cursor paging) |
+| POST   | `/api/v1/customers/:customerId/contact-history` | Record an interaction                                  |
+| GET    | `/api/v1/contact-history`                    | Activity feed across all customers                        |
+| GET    | `/api/v1/contact-history/:id`                | Get one interaction                                       |
+| PATCH  | `/api/v1/contact-history/:id`                | Update an interaction (not in the original plan)          |
+| DELETE | `/api/v1/contact-history/:id`                | Delete an interaction (soft delete)                       |
 
 ---
 

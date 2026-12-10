@@ -123,6 +123,8 @@ npm run dev
 3. ✅ Build user registration, login and protected routes (with refresh-token rotation, reuse detection, session management and rate limiting).
 4. ✅ Implement customer CRUD functionality (search, filtering, sorting, paging, soft delete with restore, duplicate-email warnings).
 5. Add customer profiles, notes and contact history.
+   * ✅ Contact history: record, view, update and soft-delete interactions; timeline and activity feed with type/date filters, chronological ordering and cursor paging.
+   * Customer profiles and notes.
 6. Add follow-up reminders and pipeline status updates.
 7. Build the dashboard with CRM statistics.
 8. Deploy the project.
@@ -169,8 +171,19 @@ A living list, kept up to date as the project develops. Most limitations are del
 | Duplicate detection only compares exact email addresses | The same person entered twice with a different or missing email isn't flagged | Fuzzy matching on name, phone and company |
 | The trash can't be emptied and deleted customers are never purged | Deleted customers stay in the database indefinitely; no way to permanently erase one person's data (GDPR right to erasure) | Permanent delete from the trash, plus automatic purge after N days |
 | Pipeline status changes aren't recorded | No history of when a customer moved between stages, so no conversion or time-in-stage analytics | A status history table written on every status change |
-| Offset-based paging | Deep pages get slower, and records added while paging can shift results between pages | Cursor-based paging for infinite scroll |
+| Customer list uses offset (page-number) paging | Deep pages get slower, and customers added while paging can shift results between pages | Cursor paging, as contact history already uses, if the list becomes infinite-scroll |
 | Concurrent edits: last write wins | Two people editing the same customer can overwrite each other's changes silently | Optimistic concurrency with `updatedAt` or an `ETag` |
+
+#### Contact history
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| Deleted interactions can't be listed or restored | A mistakenly deleted interaction can only be recovered from the database | Restore endpoint and a `deleted=true` filter, as customers have |
+| No text search within interactions | Can't find "the call where they mentioned pricing" | Contains-search on summary and outcome (with trigram indexes if needed at scale) |
+| Cursor paging returns no total count | The UI can show "load more" but not "page 3 of 12" or "47 interactions" | Separate count endpoint, or a `total` on the first page only |
+| Recording an interaction doesn't update the customer | A `NEW_LEAD` stays `NEW_LEAD` after the first call, and the customer list has no "last contacted" column | Optionally advance the status and keep a `lastContactedAt` on the customer |
+| `contactDate` must include a time and time zone | A date-only value (`2026-12-10`) is rejected; the frontend must send a full timestamp | Accept date-only and interpret it in the user's `timezone` |
+| Interactions of customers in the trash are hidden everywhere | They don't count anywhere (including future dashboard stats) until the customer is restored | Intended; revisit if reporting needs them |
 
 #### Data, infrastructure and operations
 

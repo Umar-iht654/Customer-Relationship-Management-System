@@ -159,6 +159,38 @@ Deleted customers and other users' customers never trigger it. See
 [`Docs/databaseDesign.md`](../Docs/databaseDesign.md) (decisions 8 and 9) for how search and sorting
 are indexed.
 
+## Contact history
+
+Calls, emails, meetings and messages with customers. Same rules as customers: login required, only the
+user's own data, and other users' records return `404`. Interactions with a customer in the trash are
+hidden until the customer is restored.
+
+| Endpoint                                      | Purpose                            |
+| --------------------------------------------- | ---------------------------------- |
+| `GET /customers/:customerId/contact-history`  | A customer's timeline              |
+| `POST /customers/:customerId/contact-history` | Record an interaction              |
+| `GET /contact-history`                        | Activity feed across all customers |
+| `GET /contact-history/:id`                    | One interaction                    |
+| `PATCH /contact-history/:id`                  | Update only the fields sent        |
+| `DELETE /contact-history/:id`                 | Soft delete                        |
+
+**Recording:** `type` (`CALL`, `EMAIL`, `MEETING`, `MESSAGE`, `OTHER`) and `summary` (up to 2,000
+characters) are required; `outcome` (up to 1,000) is optional. `contactDate` is when the interaction
+happened, as ISO 8601 with a time zone (`2026-12-10T14:30:00Z` or `…+01:00`). It defaults to now and
+can't be in the future (5 minutes' leeway for clock drift); upcoming contact belongs in reminders.
+
+**Listing:** ordered by `contactDate`, newest first (`order=asc` for oldest first). Filters: `type`
+(several allowed), `from` (inclusive), `to` (exclusive), and `customerId` on the feed. Paging uses a
+cursor instead of page numbers, so scrolling never repeats or skips entries when new ones are recorded:
+
+```text
+GET /contact-history?limit=20                  -> { data: [...], meta: { limit, hasMore, nextCursor } }
+GET /contact-history?limit=20&cursor=<nextCursor>   (same filters and order)  ...until hasMore is false
+```
+
+See decision 10 in [`Docs/databaseDesign.md`](../Docs/databaseDesign.md) for how the cursor query is
+kept fast at any depth.
+
 ## Browser tests
 
 `npm test` exercises the API over HTTP, but it can't show what a **browser** does with cookies,

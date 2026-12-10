@@ -252,6 +252,27 @@ index per 550k customers, and slightly slower writes. Notes:
 - The API escapes `%` and `_` in search terms; Prisma's `contains` does not, and would otherwise
   treat them as wildcards.
 
+### 10. Cursor paging for timelines
+
+Contact history is paged with a cursor (the position of the last row seen) rather than page numbers.
+Timelines are scrolled, and new interactions arrive while someone is scrolling; with page numbers those
+would shift rows between pages (duplicates or gaps). A cursor continues exactly where it left off.
+
+Rows are ordered by `(contactDate, id)`, so entries at the same moment still have a fixed order. "After
+the cursor" is `contactDate < at OR (contactDate = at AND id < cursorId)`. Postgres can't start an index
+scan from an `OR`, so the query also includes the redundant bound `contactDate <= at`, which it can.
+Measured on 600k interactions (one user with 100k):
+
+| Page position    | Without the extra bound | With it |
+| ---------------- | ----------------------- | ------- |
+| 2,000 rows deep  | 1.6 ms                  | 0.6 ms  |
+| 50,000 rows deep | 16 ms                   | 0.5 ms  |
+
+With the bound, a page costs the same however far the user has scrolled. The existing
+`(userId, contactDate)` and `(customerId, contactDate)` indexes serve the feed, a customer's timeline
+and type/date filters; no new indexes were needed (first page of the 100k feed: ~3 ms; one customer's
+timeline: under 0.1 ms).
+
 ## Indexes
 
 Postgres does not index foreign keys automatically. Each index below exists for a specific query.
@@ -270,7 +291,7 @@ Postgres does not index foreign keys automatically. Each index below exists for 
 | `Customer` trigram GIN on `firstName`, `lastName`, `company`, `email`, `phone` | Search (decision 9)                                       |
 | `Customer(id, userId)` unique                                                  | Target of the composite ownership foreign keys            |
 | `ContactHistory(customerId, contactDate)`                                      | A customer's timeline; also covers the composite FK       |
-| `ContactHistory(userId, contactDate)`                                          | Dashboard "recent activity"                               |
+| `ContactHistory(userId, contactDate)`                                          | Activity feed, date filters, dashboard "recent activity"  |
 | `Note(customerId, createdAt)`, `Note(userId)`                                  | A customer's notes; user cascade                          |
 | `Reminder(userId, completed, dueDate)`                                         | Overdue / upcoming follow-ups on the dashboard            |
 | `Reminder(customerId, dueDate)`                                                | A customer's reminders; also covers the composite FK      |
