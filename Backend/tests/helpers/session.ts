@@ -1,5 +1,6 @@
 import { sessionRepository } from '../../src/modules/auth/session.repository.js';
 import { signAccessToken } from '../../src/modules/auth/tokens.js';
+import type { Prisma } from '../../src/generated/prisma/client.js';
 import { createTestUser } from './db.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -8,8 +9,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * A user with a real, active session and a genuine access token, created directly
  * (no argon2 hashing, no rate limits) for tests of protected endpoints.
  */
-export async function createAuthedUser() {
-  const user = await createTestUser();
+export async function createAuthedUser(overrides: Partial<Prisma.UserCreateInput> = {}) {
+  const user = await createTestUser(overrides);
   const now = new Date();
   const session = await sessionRepository.createWithRefreshToken({
     userId: user.id,

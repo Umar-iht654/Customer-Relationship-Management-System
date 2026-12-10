@@ -6,6 +6,7 @@ import {
   createCustomerContactHistoryRouter,
 } from './modules/contact-history/contactHistory.routes.js';
 import { createCustomerRouter } from './modules/customers/customer.routes.js';
+import { createDashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 
 /** All API routes, mounted under /api/v1 in app.ts. Add new feature modules here. */
@@ -18,6 +19,7 @@ export function createApiRouter(): Router {
   router.use('/customers/:customerId/contact-history', createCustomerContactHistoryRouter());
   router.use('/customers', createCustomerRouter());
   router.use('/contact-history', createContactHistoryRouter());
+  router.use('/dashboard', createDashboardRouter());
   router.use(createDocsRouter()); // /openapi.json and /docs
 
   return router;

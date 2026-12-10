@@ -4,6 +4,7 @@ import { createDocument } from 'zod-openapi';
 import { authPaths } from '../modules/auth/auth.openapi.js';
 import { contactHistoryPaths } from '../modules/contact-history/contactHistory.openapi.js';
 import { customerPaths } from '../modules/customers/customer.openapi.js';
+import { dashboardPaths } from '../modules/dashboard/dashboard.openapi.js';
 import { healthPaths } from '../modules/health/health.openapi.js';
 
 /**
@@ -29,6 +30,7 @@ export const openApiDocument = createDocument({
     { name: 'Auth', description: 'Registration, login and session management' },
     { name: 'Customers', description: 'Customer records, search and the trash' },
     { name: 'Contact history', description: 'Calls, emails, meetings and messages with customers' },
+    { name: 'Dashboard', description: 'Statistics and recent activity' },
     { name: 'Health', description: 'Service status' },
   ],
   components: {
@@ -36,7 +38,13 @@ export const openApiDocument = createDocument({
       bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
     },
   },
-  paths: { ...authPaths, ...customerPaths, ...contactHistoryPaths, ...healthPaths },
+  paths: {
+    ...authPaths,
+    ...customerPaths,
+    ...contactHistoryPaths,
+    ...dashboardPaths,
+    ...healthPaths,
+  },
 });
 
 /** Serves `/openapi.json` and an interactive Swagger UI at `/docs`. */
