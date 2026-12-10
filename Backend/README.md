@@ -72,6 +72,10 @@ tests/                 unit/ and integration/ (supertest against the real test d
   and the server logs.
 - Validation: request params, query and body are validated with Zod. Unknown fields are dropped.
 - Ownership: records belonging to another user return `404`, never `403`, so ids can't be probed.
+- Caching: every response is sent with `Cache-Control: no-store` and no `ETag`, so private data
+  isn't kept in browser or proxy caches.
+- Logging: access logs record the path without the query string (search terms and emails stay out
+  of logs), and database errors are logged by code, never by message.
 
 ## Authentication
 
@@ -114,6 +118,20 @@ request checks its session is still active.
 
 Settings (token lifetimes, cookie `Secure`/`SameSite`) are documented in `.env.example`. In
 production the API refuses to start with insecure cookies or the example secret.
+
+## Deployment checklist
+
+Settings the API can't check for itself. In production it already refuses to start with insecure
+cookies or the example JWT secret.
+
+- `NODE_ENV=production`, a strong `JWT_ACCESS_SECRET` (`npm run secret`), and `DATABASE_URL`.
+- `CORS_ORIGINS`: the exact frontend origin(s), e.g. `https://app.example.com` (no path).
+- `TRUST_PROXY`: the number of reverse proxies in front of the API (usually `1`). Too low, and every
+  client shares one rate-limit bucket; too high, and clients can fake their IP to dodge rate limits.
+- Cookies: `COOKIE_SAME_SITE=lax` when the frontend and API share a site (e.g. `app.example.com` and
+  `api.example.com`); `none` (HTTPS only) when they don't.
+- PostgreSQL with ICU support (all major hosted providers), then `npm run db:deploy` to apply migrations.
+- Decide whether `/api/v1/docs` should be public (see Known Limitations in the root README).
 
 ## Customers
 
@@ -220,9 +238,9 @@ computed and their measured cost.
 
 `npm test` exercises the API over HTTP, but it can't show what a **browser** does with cookies,
 CORS and redirects. `tests/browser` fills that gap: Playwright drives Chromium, Firefox and WebKit
-against the real API to check the auth flow end to end. These tests are **optional**: they're not part
-of `npm run check` or CI, so run them when you change anything around auth, cookies, CORS or security
-headers.
+against the real API to check the auth flow end to end. They aren't part of `npm run check` (they take
+about five minutes), but **CI runs them on every change** once the other checks pass. Run them locally
+when you change anything around auth, cookies, CORS or security headers.
 
 ### Running them
 
@@ -273,13 +291,15 @@ HTML pages); 5199 is used instead of 5173 so the tests never clash with the Vite
   cross-site page doesn't get the cookie at all.
 - The Swagger docs page renders under the Content Security Policy.
 
-### Known limitation: WebKit on Windows
+### Known limitation: SameSite support differs between WebKit builds
 
 Playwright's WebKit build for Windows uses a different network stack from Safari on macOS/iOS and
-**ignores SameSite**. On Windows those assertions are recorded as an annotation ("known gap") instead
-of checked, and the cross-site attack uses `fetch` because that WebKit build crashes on cross-site
-form navigations. The Origin check still blocks every attack there, which is exactly what it exists
-for. Elsewhere (e.g. macOS) the tests check SameSite fully; this has only been run on Windows so far.
+**ignores SameSite**; it also crashes on cross-site form navigations, so on Windows the cross-site
+attack uses `fetch` instead. Chromium and Firefox must enforce SameSite. For WebKit, support is detected
+from the stored cookie: if it's missing, the SameSite assertions are recorded as a "known gap"
+annotation instead of failing. Everything the API itself is responsible for is asserted in every
+browser: it sends `SameSite=Lax`, and the Origin check blocks every cross-origin attack, which is
+exactly what it exists for when a browser doesn't enforce SameSite.
 
 ### Adding browser tests
 

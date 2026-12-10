@@ -159,6 +159,9 @@ A living list, kept up to date as the project develops. Most limitations are del
 | No cap on concurrent sessions per user | Unbounded session rows per account | Limit active sessions and revoke the oldest |
 | Every authenticated request checks the session in the database | One extra (indexed, primary-key) query per request, in exchange for instant logout and revocation | Short-lived cache if it ever shows up in profiling |
 | Single HS256 signing secret with no key rotation | Rotating `JWT_ACCESS_SECRET` logs everyone out | Key IDs (`kid`) with overlapping keys, or asymmetric keys |
+| The refresh cookie has no `__Secure-` name prefix | On HTTPS, a compromised sibling subdomain or plain-HTTP page could overwrite (not read) the cookie | Use the `__Secure-` prefix when `COOKIE_SECURE` is on |
+| Rate limits depend on `TRUST_PROXY` being set correctly | Set too low behind a proxy, all clients share one rate-limit bucket; set too high, clients can fake their IP to dodge limits | Covered by the deployment checklist in `Backend/README.md`; verify after deploying |
+| Clients can supply their own `X-Request-Id` | A client can choose the id its requests are logged under (only safe characters are accepted) | Prefix or replace client ids if log correlation must be trusted |
 
 #### Customers
 
@@ -195,7 +198,7 @@ A living list, kept up to date as the project develops. Most limitations are del
 | No monitoring, metrics or log aggregation | Logs are structured JSON but only go to stdout | Ship logs to a log service; add health-check alerts and basic metrics |
 | API docs (`/api/v1/docs`) are public in every environment | Anyone can read the API description (it contains no secrets or data) | Decide whether to disable or protect them in production |
 | `User.timezone` can only be set at registration | There's no endpoint to change it, so a user who moves (or picked the wrong zone) gets dashboard buckets in the wrong time zone | A profile-update endpoint |
-| Time zones are interpreted by PostgreSQL | A zone accepted by Node at registration but missing from the database's time zone data (e.g. a very new zone) would make dashboard queries fail for that user | Validate against `pg_timezone_names` at registration, or keep the database's time zone data updated |
+| Time zone names must exist in both Node and PostgreSQL | Registration only accepts canonical IANA names (fixed offsets like `+05:00` are rejected because PostgreSQL reads them with the sign reversed), and all 418 of Node's names exist in PostgreSQL 18 today. If Node's time zone data gets ahead of the database's, a brand-new zone could make that user's dashboard fail | Validate against `pg_timezone_names` at registration, or keep the database's time zone data updated |
 
 #### Dashboard
 
@@ -211,9 +214,8 @@ A living list, kept up to date as the project develops. Most limitations are del
 
 | Limitation | Impact | Possible fix |
 | ---------- | ------ | ------------ |
-| Browser tests are optional and not run in CI | Cookie, CORS or security-header regressions are only caught when someone runs `npm run test:browser` | Add a CI job (Chromium only, to keep it fast) |
-| Browser tests have only run on Windows, where Playwright's WebKit ignores SameSite | SameSite behaviour in real Safari hasn't been verified | Run the browser tests on macOS or in Linux CI |
-| The integration tests and browser tests share the `crm_test` database | They can't run at the same time | Give the browser tests their own database |
+| SameSite enforcement in real Safari hasn't been verified | Locally (Windows) Playwright's WebKit ignores SameSite; CI runs WebKit on Linux, which is still not Safari. The Origin check blocks cross-site requests either way | Run the browser tests on macOS (e.g. a `macos-latest` CI job) |
+| Locally, the integration tests and browser tests share the `crm_test` database | They can't run at the same time on one machine (CI runs them in separate jobs with separate databases) | Give the browser tests their own database |
 
 ### Future improvements
 

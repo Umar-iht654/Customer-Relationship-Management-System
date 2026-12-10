@@ -286,6 +286,10 @@ which joins each interaction to its customer on `(id, userId)` and excludes dele
 customers in the trash). The tests were checked by removing each filter in turn and confirming a test
 fails.
 
+Interactions are counted up to the request's "now": the API accepts contact dates up to 5 minutes
+in the future (clock drift), and without the cut-off those could appear in totals but fall outside
+the last chart bucket.
+
 Period boundaries are computed by Postgres in the user's time zone (`date_trunc` on local time, then
 converted back), so daylight-saving changes and month lengths are handled by the database.
 
