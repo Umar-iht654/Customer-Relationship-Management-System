@@ -36,6 +36,18 @@ With the backend's demo seed (`npm run db:seed` in Backend/) you can log in as
 | `npm run check`           | Type-check, lint, format check and tests: run before pushing        |
 | `npm run lint` / `format` | ESLint / Prettier (`lint:fix`, `format` fix issues)                 |
 
+### Changing dependencies
+
+CI installs with `npm ci`, which refuses a lockfile that doesn't match `package.json` exactly.
+After adding, removing or upgrading a package, run **`npm ci --dry-run`** before pushing; it should
+print `up to date`.
+
+On Windows, npm 11 can write a lockfile its own `npm ci` rejects: it drops entries for the packages
+bundled inside Tailwind's WebAssembly fallback (`@tailwindcss/oxide-wasm32-wasi`, e.g. `@emnapi/core`),
+and CI fails with `Missing: @emnapi/... from lock file`. Running `npm install` again doesn't help.
+Instead, start from the last lockfile CI accepted (`git checkout <commit> -- package-lock.json`) and
+add only the new packages' entries, or regenerate the lockfile on Linux (e.g. WSL or a container).
+
 ## Project structure
 
 ```
