@@ -115,14 +115,14 @@ export function InteractionFormDialog({
         {formError && (
           <p
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger"
           >
             {formError}
           </p>
         )}
 
         <fieldset>
-          <legend className="text-sm font-medium text-slate-700">Type</legend>
+          <legend className="text-sm font-medium text-fg">Type</legend>
           <div className="mt-1.5 flex flex-wrap gap-2">
             {CONTACT_TYPE_KEYS.map((type) => {
               const { label, icon: Icon } = CONTACT_TYPES[type];
@@ -131,10 +131,10 @@ export function InteractionFormDialog({
                 <label
                   key={type}
                   className={cn(
-                    'flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-blue-500/30',
+                    'flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-accent/30',
                     checked
-                      ? 'border-blue-500 bg-blue-50 text-blue-700'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+                      ? 'border-accent-line bg-accent-soft text-accent-fg'
+                      : 'border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg',
                   )}
                 >
                   <input

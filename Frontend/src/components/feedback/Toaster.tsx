@@ -7,9 +7,9 @@ const DURATION_MS = { success: 5000, warning: 9000, error: 9000 } as const;
 const ACTION_DURATION_MS = 9000; // long enough to reach an "Undo"
 
 const TONES = {
-  success: { icon: CheckCircle2, className: 'text-emerald-600' },
-  warning: { icon: AlertTriangle, className: 'text-amber-600' },
-  error: { icon: XCircle, className: 'text-red-600' },
+  success: { icon: CheckCircle2, className: 'text-success' },
+  warning: { icon: AlertTriangle, className: 'text-warning' },
+  error: { icon: XCircle, className: 'text-danger' },
 } as const;
 
 /** Provides `useToast()` and renders the notifications (bottom right, newest last). */
@@ -62,12 +62,12 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="animate-fade-in pointer-events-auto flex w-full items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-lg shadow-slate-900/10"
+      className="animate-toast-in pointer-events-auto flex w-full items-start gap-3 rounded-xl bg-surface p-3.5 shadow-popover"
     >
-      <Icon aria-hidden className={cn('mt-0.5 size-5 shrink-0', className)} />
+      <Icon aria-hidden className={cn('mt-px size-[18px] shrink-0', className)} />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-slate-900">{toast.title}</p>
-        {toast.description && <p className="mt-1 text-sm text-slate-600">{toast.description}</p>}
+        <p className="text-sm font-medium text-fg">{toast.title}</p>
+        {toast.description && <p className="mt-1 text-sm text-fg-muted">{toast.description}</p>}
         {toast.action && (
           <button
             type="button"
@@ -75,7 +75,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
               toast.action?.onClick();
               onDismiss();
             }}
-            className="mt-2 text-sm font-semibold text-blue-600 hover:text-blue-500"
+            className="mt-2 text-sm font-semibold text-accent-fg hover:text-accent-hover"
           >
             {toast.action.label}
           </button>
@@ -85,7 +85,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss notification"
-        className="-mt-1 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+        className="-mt-1 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-md text-fg-subtle hover:bg-surface-muted hover:text-fg"
       >
         <X aria-hidden className="size-4" />
       </button>

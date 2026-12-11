@@ -159,7 +159,7 @@ export function CustomerFormDialog({ customer, onClose }: CustomerFormDialogProp
         {formError && (
           <p
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger"
           >
             {formError}
           </p>
@@ -263,7 +263,7 @@ function DuplicateEmailNotice({ matches }: { matches: Customer[] }) {
   return (
     <p
       role="status"
-      className="flex items-start gap-1.5 rounded-lg bg-amber-50 px-2.5 py-2 text-amber-800 ring-1 ring-amber-600/20 ring-inset"
+      className="flex items-start gap-1.5 rounded-lg bg-warning-soft px-2.5 py-2 text-warning"
     >
       <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
       <span>Already used by {names}. You can still save if they share this email.</span>

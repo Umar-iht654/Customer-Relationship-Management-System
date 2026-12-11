@@ -60,14 +60,14 @@ export function DeleteInteractionDialog({
       {remove.isError ? (
         <p
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger"
         >
           {getErrorMessage(remove.error)}
         </p>
       ) : (
-        <div className="rounded-lg bg-slate-50 px-3 py-2.5 text-sm">
-          <p className="text-xs text-slate-500">{formatDateTime(entry.contactDate, timeZone)}</p>
-          <p className="mt-0.5 line-clamp-3 text-slate-700">{entry.summary}</p>
+        <div className="rounded-lg bg-surface-subtle px-3 py-2.5 text-sm">
+          <p className="text-xs text-fg-muted">{formatDateTime(entry.contactDate, timeZone)}</p>
+          <p className="mt-0.5 line-clamp-3 text-fg">{entry.summary}</p>
         </div>
       )}
     </Dialog>

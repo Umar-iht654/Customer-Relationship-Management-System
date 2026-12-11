@@ -8,7 +8,7 @@ export function RouteErrorPage() {
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFoundPage />;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas p-6">
+    <main className="flex min-h-screen items-center justify-center bg-surface-subtle p-6">
       <div className="w-full max-w-lg">
         <ErrorState error={error} onRetry={() => window.location.reload()} />
       </div>

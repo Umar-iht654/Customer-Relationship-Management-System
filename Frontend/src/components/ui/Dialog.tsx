@@ -39,11 +39,8 @@ export function Dialog({
   useModal(panel, onClose, initialFocus);
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-      <div
-        aria-hidden
-        className="animate-fade-in absolute inset-0 bg-slate-950/50 backdrop-blur-sm"
-      />
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-start sm:p-6 sm:pt-[12vh]">
+      <div aria-hidden className="animate-fade-in absolute inset-0 bg-fg/30" />
       <div
         ref={panel}
         role={role}
@@ -51,17 +48,17 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
-          'animate-fade-in relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-2xl ring-1 ring-slate-900/10 sm:rounded-2xl',
-          size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-md',
+          'animate-sheet-in sm:animate-pop-in relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-surface shadow-popover sm:max-h-[80vh] sm:rounded-xl',
+          size === 'lg' ? 'sm:max-w-xl' : 'sm:max-w-md',
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 pt-5 pb-4">
+        <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-semibold text-slate-900">
+            <h2 id={titleId} className="text-base font-semibold text-fg">
               {title}
             </h2>
             {description && (
-              <p id={descriptionId} className="mt-1 text-sm text-slate-500">
+              <p id={descriptionId} className="mt-0.5 text-sm text-fg-muted">
                 {description}
               </p>
             )}
@@ -70,14 +67,14 @@ export function Dialog({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-mr-2 flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="-mt-0.5 -mr-1.5 flex size-7 shrink-0 items-center justify-center rounded-md text-fg-subtle hover:bg-surface-muted hover:text-fg"
           >
-            <X aria-hidden className="size-4.5" />
+            <X aria-hidden className="size-4" />
           </button>
         </div>
-        <div className="overflow-y-auto px-6 py-5">{children}</div>
+        <div className="overflow-y-auto px-5 pt-1 pb-5">{children}</div>
         {footer && (
-          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 px-6 py-4 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 rounded-b-xl border-t border-line bg-surface-subtle px-5 py-3 sm:flex-row sm:justify-end">
             {footer}
           </div>
         )}

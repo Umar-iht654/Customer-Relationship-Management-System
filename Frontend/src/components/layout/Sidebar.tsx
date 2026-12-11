@@ -1,136 +1,305 @@
-import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { NavLink } from 'react-router';
+import {
+  ChevronsUpDown,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  Settings,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
+import type { CustomerStatus } from '../../api/types.ts';
 import { useLogout, useSession } from '../../features/auth/hooks.ts';
+import { STATUS_DOT, STATUS_LABELS, STATUSES } from '../../features/customers/labels.ts';
+import { useCustomerStats } from '../../features/dashboard/hooks.ts';
 import { cn } from '../../lib/cn.ts';
+import { formatNumber } from '../../lib/format.ts';
+import { MOD_KEY } from '../../lib/platform.ts';
 import { Avatar } from '../ui/Avatar.tsx';
-import { BrandMark } from './BrandMark.tsx';
-import { NAV_ITEMS } from './navigation.ts';
+import { Kbd } from '../ui/Kbd.tsx';
+import { Menu, MenuHeader, MenuItem, MenuLink, MenuSeparator } from '../ui/Menu.tsx';
+import { Tooltip } from '../ui/Tooltip.tsx';
+import { NAV_ITEMS, type NavItem, SETTINGS_ITEM, TRASH_ITEM } from './navigation.ts';
 
 interface SidebarProps {
   /** Icons only (desktop). The labels become hover/focus tooltips and stay the links' names. */
   collapsed?: boolean;
   /** Shows the collapse button (desktop only). */
   onToggleCollapsed?: () => void;
+  /** Opens the command palette. */
+  onOpenSearch: () => void;
+  /** Leaves room at the top right for the mobile drawer's close button. */
+  inDrawer?: boolean;
 }
+
+/**
+ * The app's navigation: the workspace (account menu), search, the main sections, saved
+ * pipeline views with live counts, and settings.
+ */
+export function Sidebar({
+  collapsed = false,
+  onToggleCollapsed,
+  onOpenSearch,
+  inDrawer,
+}: SidebarProps) {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const onCustomers = location.pathname.startsWith('/customers');
+  const isTrash = onCustomers && params.get('view') === 'trash';
+  const stageFilter = onCustomers && !isTrash ? params.get('status') : null;
+
+  const isActive = (item: NavItem) => {
+    if (item === TRASH_ITEM) return isTrash;
+    // A stage view highlights its pipeline link; collapsed, those are hidden, so Customers.
+    if (item.to === '/customers') return onCustomers && !isTrash && (!stageFilter || collapsed);
+    return location.pathname.startsWith(item.to);
+  };
+
+  return (
+    <div className="flex h-full flex-col bg-surface-subtle">
+      <div
+        className={cn(
+          'flex h-13 shrink-0 items-center',
+          collapsed ? 'justify-center px-2' : 'px-2.5',
+          inDrawer && 'pr-12',
+        )}
+      >
+        <WorkspaceMenu collapsed={collapsed} />
+      </div>
+
+      <div className={cn('pb-2', collapsed ? 'px-2' : 'px-2.5')}>
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          aria-label="Search"
+          aria-keyshortcuts="Control+K Meta+K"
+          className={cn(
+            'group relative flex h-8 w-full items-center gap-2 rounded-lg border border-line bg-surface text-sm text-fg-subtle shadow-xs transition-colors hover:border-line-strong hover:text-fg-muted',
+            collapsed ? 'justify-center' : 'px-2.5',
+          )}
+        >
+          <Search aria-hidden className="size-3.5 shrink-0" />
+          {collapsed ? (
+            <Tooltip>Search ({MOD_KEY} K)</Tooltip>
+          ) : (
+            <>
+              <span className="flex-1 text-left">Search</span>
+              {!inDrawer && (
+                <span className="flex gap-0.5">
+                  <Kbd>{MOD_KEY}</Kbd>
+                  <Kbd>K</Kbd>
+                </span>
+              )}
+            </>
+          )}
+        </button>
+      </div>
+
+      <nav
+        aria-label="Main"
+        className={cn(
+          'flex min-h-0 flex-1 flex-col pt-2 pb-3',
+          // Collapsed, the tooltips overflow to the right, so the nav mustn't clip them.
+          collapsed ? 'px-2' : 'scrollbar-thin overflow-y-auto px-2.5',
+        )}
+      >
+        <ul className="space-y-px">
+          {NAV_ITEMS.map((item) => (
+            <li key={item.to}>
+              <SidebarLink item={item} active={isActive(item)} collapsed={collapsed} />
+            </li>
+          ))}
+        </ul>
+
+        {!collapsed && <PipelineViews activeStage={stageFilter} />}
+
+        <ul className={cn('space-y-px', collapsed ? 'mt-1' : 'mt-5')}>
+          {!collapsed && <SectionLabel>Records</SectionLabel>}
+          <li>
+            <SidebarLink item={TRASH_ITEM} active={isActive(TRASH_ITEM)} collapsed={collapsed} />
+          </li>
+        </ul>
+
+        <ul className="mt-auto space-y-px pt-4">
+          <li>
+            <SidebarLink
+              item={SETTINGS_ITEM}
+              active={isActive(SETTINGS_ITEM)}
+              collapsed={collapsed}
+            />
+          </li>
+          {onToggleCollapsed && (
+            <li>
+              <button
+                type="button"
+                onClick={onToggleCollapsed}
+                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                className={cn(itemClass(false), collapsed ? 'justify-center' : 'px-2')}
+              >
+                {collapsed ? (
+                  <PanelLeftOpen aria-hidden className="size-4 shrink-0" />
+                ) : (
+                  <PanelLeftClose aria-hidden className="size-4 shrink-0" />
+                )}
+                <ItemLabel collapsed={collapsed}>
+                  {collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                </ItemLabel>
+              </button>
+            </li>
+          )}
+        </ul>
+      </nav>
+    </div>
+  );
+}
+
+const itemClass = (active: boolean) =>
+  cn(
+    'group relative flex h-8 w-full items-center gap-2.5 rounded-md text-sm transition-colors',
+    active
+      ? 'bg-surface font-medium text-fg shadow-xs ring-1 ring-line'
+      : 'text-fg-muted hover:bg-surface-muted hover:text-fg',
+  );
 
 /** A label that is visible when expanded, and a tooltip to the right when collapsed. */
 function ItemLabel({ collapsed, children }: { collapsed: boolean; children: string }) {
   if (!collapsed) return <span className="truncate">{children}</span>;
   return (
-    <span className="pointer-events-none absolute top-1/2 left-full z-50 ml-3 -translate-y-1/2 rounded-md bg-slate-900 px-2 py-1 text-xs font-medium whitespace-nowrap text-white opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-      {children}
-    </span>
+    <>
+      <span className="sr-only">{children}</span>
+      <Tooltip>{children}</Tooltip>
+    </>
   );
 }
 
-export function Sidebar({ collapsed = false, onToggleCollapsed }: SidebarProps) {
-  const { data: user } = useSession();
-  const logout = useLogout();
+function SidebarLink({
+  item: { to, label, icon: Icon },
+  active,
+  collapsed,
+}: {
+  item: NavItem;
+  active: boolean;
+  collapsed: boolean;
+}) {
+  return (
+    <Link
+      to={to}
+      aria-current={active ? 'page' : undefined}
+      className={cn(itemClass(active), collapsed ? 'justify-center' : 'px-2')}
+    >
+      <Icon aria-hidden className={cn('size-4 shrink-0', active ? 'text-fg' : 'text-fg-subtle')} />
+      <ItemLabel collapsed={collapsed}>{label}</ItemLabel>
+    </Link>
+  );
+}
+
+function SectionLabel({ children }: { children: ReactNode }) {
+  return (
+    <li
+      aria-hidden
+      className="px-2 pb-1 text-2xs font-medium tracking-wide text-fg-subtle uppercase"
+    >
+      {children}
+    </li>
+  );
+}
+
+/** One link per pipeline stage, filtering the customer list, with how many are in it. */
+function PipelineViews({ activeStage }: { activeStage: string | null }) {
+  const stats = useCustomerStats('30d'); // stage counts are all-time; 30d shares the dashboard's cache
+  // Undefined while loading; a stage with no customers may be missing from the stats (0).
+  const countFor = (status: CustomerStatus) =>
+    stats.data && (stats.data.byStatus.find((row) => row.status === status)?.count ?? 0);
 
   return (
-    <div className="flex h-full flex-col bg-slate-950 text-slate-300">
-      <div
-        className={cn(
-          'flex h-16 shrink-0 items-center border-b border-white/5',
-          collapsed ? 'justify-center px-2' : 'px-5',
-        )}
-      >
-        <BrandMark compact={collapsed} inverted />
-      </div>
-
-      <nav aria-label="Main" className="flex-1 px-3 py-5">
-        {!collapsed && (
-          <p className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-            Workspace
-          </p>
-        )}
-        <ul className="space-y-1">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-            <li key={to}>
-              <NavLink
-                to={to}
-                className={({ isActive }) =>
-                  cn(
-                    'group relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-colors',
-                    collapsed ? 'justify-center' : 'px-3',
-                    isActive
-                      ? 'bg-gradient-to-r from-blue-600/25 to-violet-600/25 text-white ring-1 ring-white/10'
-                      : 'text-slate-400 hover:bg-white/5 hover:text-white',
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    {isActive && (
-                      <span
-                        aria-hidden
-                        className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-gradient-to-b from-blue-400 to-violet-400"
-                      />
-                    )}
-                    <Icon
-                      aria-hidden
-                      className={cn('size-[18px] shrink-0', isActive && 'text-blue-300')}
-                    />
-                    <ItemLabel collapsed={collapsed}>{label}</ItemLabel>
-                  </>
-                )}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      <div className="space-y-1 border-t border-white/5 p-3">
-        {onToggleCollapsed && (
-          <button
-            type="button"
-            onClick={onToggleCollapsed}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className={cn(
-              'group relative flex h-10 w-full items-center gap-3 rounded-lg text-sm text-slate-400 transition-colors hover:bg-white/5 hover:text-white',
-              collapsed ? 'justify-center' : 'px-3',
-            )}
-          >
-            {collapsed ? (
-              <PanelLeftOpen aria-hidden className="size-[18px]" />
-            ) : (
-              <PanelLeftClose aria-hidden className="size-[18px]" />
-            )}
-            <ItemLabel collapsed={collapsed}>
-              {collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            </ItemLabel>
-          </button>
-        )}
-
-        {user && (
-          <div
-            className={cn(
-              'flex items-center gap-3 rounded-lg py-2',
-              collapsed ? 'flex-col px-0' : 'px-2',
-            )}
-          >
-            <Avatar name={user.name} size="sm" />
-            {!collapsed && (
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-white">{user.name}</p>
-                <p className="truncate text-xs text-slate-500">{user.businessName}</p>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => logout.mutate()}
-              disabled={logout.isPending}
-              aria-label="Log out"
-              className="group relative flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/5 hover:text-white disabled:opacity-50"
+    <ul className="mt-5 space-y-px">
+      <SectionLabel>Pipeline</SectionLabel>
+      {STATUSES.map((status) => {
+        const active = activeStage === status;
+        const count = countFor(status);
+        return (
+          <li key={status}>
+            <Link
+              to={`/customers?status=${status}`}
+              aria-current={active ? 'page' : undefined}
+              aria-label={
+                count === undefined
+                  ? STATUS_LABELS[status]
+                  : `${STATUS_LABELS[status]}: ${formatNumber(count)} customer${count === 1 ? '' : 's'}`
+              }
+              className={cn(itemClass(active), 'px-2')}
             >
-              <LogOut aria-hidden className="size-4" />
-              <span className="pointer-events-none absolute right-0 bottom-full mb-2 rounded-md bg-slate-900 px-2 py-1 text-xs font-medium whitespace-nowrap text-white opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                Log out
+              <span className="flex size-4 shrink-0 items-center justify-center">
+                <span aria-hidden className={cn('size-2 rounded-full', STATUS_DOT[status])} />
               </span>
-            </button>
+              <span className="flex-1 truncate">{STATUS_LABELS[status]}</span>
+              {count !== undefined && (
+                <span key={count} className="animate-value-in text-xs text-fg-subtle tabular-nums">
+                  {formatNumber(count)}
+                </span>
+              )}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The business and signed-in user; opens the account menu (settings, log out). */
+function WorkspaceMenu({ collapsed }: { collapsed: boolean }) {
+  const { data: user } = useSession();
+  const logout = useLogout();
+  if (!user) return null;
+
+  return (
+    <Menu
+      label="Account"
+      placement={collapsed ? 'right-start' : 'bottom-start'}
+      wrapperClassName={collapsed ? undefined : 'w-full'}
+      className={collapsed ? undefined : 'w-full'}
+      trigger={(props, open) => (
+        <button
+          {...props}
+          type="button"
+          aria-label="Account menu"
+          className={cn(
+            'group relative flex h-9 items-center gap-2 rounded-lg text-left transition-colors hover:bg-surface-muted',
+            collapsed ? 'w-9 justify-center' : 'w-full px-1.5',
+            open && 'bg-surface-muted',
+          )}
+        >
+          <Avatar name={user.businessName} shape="square" size="sm" />
+          {!collapsed && (
+            <>
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">
+                {user.businessName}
+              </span>
+              <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+            </>
+          )}
+        </button>
+      )}
+    >
+      <MenuHeader>
+        <div className="flex items-center gap-2.5">
+          <Avatar name={user.name} size="md" />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-fg">{user.name}</p>
+            <p className="truncate text-xs text-fg-subtle">{user.email}</p>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      </MenuHeader>
+      <MenuSeparator />
+      <MenuLink to={SETTINGS_ITEM.to}>
+        <Settings aria-hidden />
+        Settings
+      </MenuLink>
+      <MenuSeparator />
+      <MenuItem onSelect={() => logout.mutate()} disabled={logout.isPending}>
+        <LogOut aria-hidden />
+        Log out
+      </MenuItem>
+    </Menu>
   );
 }

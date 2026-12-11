@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Input, Select } from '../../../components/ui/fields.tsx';
 import { isSource, isStatus, SOURCE_LABELS, SOURCES, STATUS_LABELS, STATUSES } from '../labels.ts';
 import { type CustomerFilters, SORT_OPTIONS, type SortKey } from '../useCustomerFilters.ts';
@@ -9,23 +9,29 @@ const SEARCH_DELAY_MS = 300;
 interface CustomerToolbarProps {
   filters: CustomerFilters;
   onChange: (changes: Partial<CustomerFilters>) => void;
+  /** Controls placed first in the bar (the view switcher). */
+  leading?: ReactNode;
 }
 
-/** Search, filters and sort, in one row above the list they scope. */
-export function CustomerToolbar({ filters, onChange }: CustomerToolbarProps) {
+/** Search, filters and sort, in one bar above the list they scope. */
+export function CustomerToolbar({ filters, onChange, leading }: CustomerToolbarProps) {
   return (
-    <div className="flex flex-col gap-3 border-b border-slate-200/80 p-4 lg:flex-row lg:items-center">
-      <SearchField
-        value={filters.q}
-        onSearch={(q) => onChange({ q })}
-        label={filters.view === 'trash' ? 'Search the trash' : 'Search customers'}
-      />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:flex">
+    <div className="flex flex-col gap-2 border-b border-line px-4 py-2.5 sm:px-6 lg:flex-row lg:items-center">
+      <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+        {leading}
+        <SearchField
+          value={filters.q}
+          onSearch={(q) => onChange({ q })}
+          label={filters.view === 'trash' ? 'Search the trash' : 'Search customers'}
+        />
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex">
         <Select
+          compact
           aria-label="Pipeline stage"
           value={filters.status ?? ''}
           onChange={(e) => onChange({ status: isStatus(e.target.value) ? e.target.value : null })}
-          className="lg:w-44"
+          className="lg:w-40"
         >
           <option value="">All stages</option>
           {STATUSES.map((status) => (
@@ -35,10 +41,11 @@ export function CustomerToolbar({ filters, onChange }: CustomerToolbarProps) {
           ))}
         </Select>
         <Select
+          compact
           aria-label="Source"
           value={filters.source ?? ''}
           onChange={(e) => onChange({ source: isSource(e.target.value) ? e.target.value : null })}
-          className="lg:w-40"
+          className="lg:w-36"
         >
           <option value="">All sources</option>
           {SOURCES.map((source) => (
@@ -48,10 +55,11 @@ export function CustomerToolbar({ filters, onChange }: CustomerToolbarProps) {
           ))}
         </Select>
         <Select
+          compact
           aria-label="Sort by"
           value={filters.sort}
           onChange={(e) => onChange({ sort: e.target.value as SortKey })}
-          className="lg:w-44"
+          className="lg:w-40"
         >
           {Object.entries(SORT_OPTIONS).map(([key, option]) => (
             <option key={key} value={key}>
@@ -102,8 +110,9 @@ function SearchField({
       placeholder="Search name, company, email or phone…"
       value={text}
       onChange={(e) => setText(e.target.value)}
-      icon={<Search aria-hidden className="size-4" />}
-      className="flex-1"
+      icon={<Search aria-hidden className="size-3.5" />}
+      compact
+      className="w-full sm:max-w-sm"
     />
   );
 }

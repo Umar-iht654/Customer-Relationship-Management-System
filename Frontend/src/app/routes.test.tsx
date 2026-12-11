@@ -15,7 +15,7 @@ describe('routing and authentication', () => {
     renderApp('/');
 
     expect(
-      await screen.findByRole('heading', { name: 'Customer Relationship Management System' }),
+      await screen.findByRole('heading', { name: 'Customer relationships, without the clutter' }),
     ).toBeInTheDocument();
   });
 
@@ -60,12 +60,13 @@ describe('routing and authentication', () => {
 
   it('restores the session from the refresh cookie on page load', async () => {
     server.use(signedIn);
-    renderApp('/dashboard');
+    const { user } = renderApp('/dashboard');
 
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByText(`How ${testUser.businessName} is doing`)).toBeInTheDocument();
-    // The signed-in user, in the sidebar
-    expect(screen.getAllByText(testUser.name)[0]).toBeInTheDocument();
+    // The signed-in user, in the sidebar's account menu
+    await user.click(screen.getAllByRole('button', { name: 'Account menu' })[0]!);
+    expect(screen.getByRole('menu', { name: 'Account' })).toHaveTextContent(testUser.name);
   });
 
   it('redirects signed-in users away from the login page', async () => {
@@ -83,7 +84,8 @@ describe('routing and authentication', () => {
     );
     const { user, router } = renderApp('/dashboard');
 
-    await user.click(await screen.findByRole('button', { name: 'Log out' }));
+    await user.click(await screen.findByRole('button', { name: 'Account menu' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Log out' }));
 
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');

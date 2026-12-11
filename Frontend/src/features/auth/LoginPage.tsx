@@ -37,13 +37,13 @@ export function LoginPage() {
             <Link
               to="/register"
               state={{ from, email: email.trim() || undefined }}
-              className="font-medium text-blue-600 hover:text-blue-500"
+              className="font-medium text-accent-fg hover:text-accent-hover"
             >
               Create an account
             </Link>
           </p>
           <p>
-            <Link to="/" className="font-medium text-slate-500 hover:text-slate-700">
+            <Link to="/" className="font-medium text-fg-muted hover:text-fg">
               Back to home
             </Link>
           </p>
@@ -74,7 +74,7 @@ export function LoginPage() {
         {login.isError && (
           <p
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger"
           >
             {getErrorMessage(login.error)}
           </p>

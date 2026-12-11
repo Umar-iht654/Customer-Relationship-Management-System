@@ -1,20 +1,99 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens. Neutrals are Tailwind's slate; the accents are blue (primary actions,
- * data) and violet (brand). Charts use blue only: blue and violet are too close to tell
- * apart as two data series for colour-blind readers.
+ * Design system tokens.
+ *
+ * Everything visual is named here and used through Tailwind utilities generated from these
+ * names (bg-surface, text-fg-muted, border-line, bg-accent...). Components never reach for
+ * raw palette colours for chrome, so the look can be retuned in one place.
+ *
+ * - Neutrals are a warm grey ramp: surface (backgrounds, light to dark), line (borders),
+ *   fg (text, dark to light).
+ * - `ink` is the primary action colour (near black). `accent` (cobalt) is reserved for
+ *   links, focus, selection and data, so it stays meaningful.
+ * - Type is compact: `text-sm` is 13px, the app's body size.
  */
 @theme {
   --font-sans:
     'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
     Arial, sans-serif;
 
-  --color-canvas: #f6f7fb;
-  --color-chart: #2563eb; /* blue-600: the single data-series colour */
+  /* Type scale (sm is the body size) */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.375rem;
 
-  --animate-drawer-in: drawer-in 200ms ease-out;
-  --animate-fade-in: fade-in 200ms ease-out;
+  /* Surfaces */
+  --color-surface: #ffffff;
+  --color-surface-subtle: #fafaf9;
+  --color-surface-muted: #f3f3f1;
+  --color-surface-emphasis: #e9e9e6;
+
+  /* Borders */
+  --color-line: #ebebe8;
+  --color-line-strong: #dcdcd7;
+
+  /* Text */
+  --color-fg: #1c1c19;
+  --color-fg-muted: #61615b;
+  --color-fg-subtle: #8f8f88;
+  --color-fg-faint: #b8b8b1;
+
+  /* Brand: the periwinkle page in the logo. Logo and brand moments only, not UI state. */
+  --color-brand: #7d97ff;
+
+  /* Primary action */
+  --color-ink: #1c1c19;
+  --color-ink-hover: #3a3a35;
+
+  /* Accent: links, focus, selection, data */
+  --color-accent: #3b5bdb;
+  --color-accent-hover: #2f4ac0;
+  --color-accent-fg: #2f4ac0;
+  --color-accent-soft: #eef1fd;
+  --color-accent-line: #c9d3f7;
+
+  /* Feedback */
+  --color-success: #1a7f4b;
+  --color-success-soft: #e8f5ee;
+  --color-warning: #a35a00;
+  --color-warning-soft: #fdf3e1;
+  --color-danger: #c93a2e;
+  --color-danger-hover: #b03024;
+  --color-danger-soft: #fdeeec;
+  --color-danger-line: #f5c9c3;
+
+  /* Data */
+  --color-chart: #3b5bdb;
+  --color-chart-grid: #efefec;
+  --color-chart-axis: #8f8f88;
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px 0 rgb(28 28 25 / 0.05);
+  --shadow-panel: 0 1px 2px 0 rgb(28 28 25 / 0.04), 0 0 0 1px rgb(28 28 25 / 0.02);
+  --shadow-popover:
+    0 12px 32px -8px rgb(28 28 25 / 0.18), 0 2px 6px -2px rgb(28 28 25 / 0.08),
+    0 0 0 1px rgb(28 28 25 / 0.07);
+
+  /* Motion. Short, ease-out, and only where it tells you something: what's new, what changed,
+     where you went. See lib/motion.ts for staggering. */
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-drawer-in: drawer-in 180ms var(--ease-out-soft);
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-pop-in: pop-in 140ms var(--ease-out-soft);
+  --animate-page-in: rise-in 220ms var(--ease-out-soft);
+  --animate-rise-in: rise-in 260ms var(--ease-out-soft) both;
+  --animate-hero-in: hero-in 600ms var(--ease-out-soft) both;
+  --animate-row-in: fade-in 240ms ease-out both;
+  --animate-value-in: value-in 280ms var(--ease-out-soft);
+  --animate-bar-grow: bar-grow 600ms var(--ease-out-soft) both;
+  --animate-sheet-in: sheet-in 240ms var(--ease-out-soft);
+  --animate-toast-in: toast-in 220ms var(--ease-out-soft);
 
   @keyframes drawer-in {
     from {
@@ -26,6 +105,46 @@
       opacity: 0;
     }
   }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+  }
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @keyframes hero-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  @keyframes value-in {
+    from {
+      opacity: 0.2;
+      transform: translateY(2px);
+    }
+  }
+  @keyframes bar-grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -33,6 +152,7 @@
   *::before,
   *::after {
     animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 1ms !important;
   }
 }
@@ -41,13 +161,36 @@
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'cv11', 'ss01';
   }
 
   body {
-    @apply bg-canvas text-slate-900;
+    @apply bg-surface text-sm text-fg;
+  }
+
+  ::selection {
+    @apply bg-accent-soft text-fg;
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-blue-500;
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+/* A thin scrollbar for panels that scroll on their own (sidebar, popovers). */
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+/*
+ * Fades content in as it scrolls into view (the landing page's feature grid). CSS-only:
+ * browsers without scroll-driven animations simply show it.
+ */
+@utility reveal-on-scroll {
+  @supports (animation-timeline: view()) {
+    animation: rise-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
   }
 }

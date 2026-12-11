@@ -1,4 +1,6 @@
-# Customer Relationship Management System
+# KithbookCRM
+
+The simple CRM for small businesses: customer relationships, without the clutter.
 
 A full-stack CRM web application designed to help small businesses manage customers, track contact history, schedule follow-up reminders, record notes and monitor sales pipeline activity from one dashboard.
 

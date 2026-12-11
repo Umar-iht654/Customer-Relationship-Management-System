@@ -4,7 +4,7 @@ import type { Customer } from '../../api/types.ts';
 import { useToast } from '../../components/feedback/toast.ts';
 import { cn } from '../../lib/cn.ts';
 import { useChangeCustomerStatus } from './hooks.ts';
-import { isStatus, STATUS_LABELS, STATUS_STYLES, STATUS_TEXT, STATUSES } from './labels.ts';
+import { isStatus, STATUS_DOT, STATUS_LABELS, STATUS_STYLES, STATUSES } from './labels.ts';
 
 /**
  * The customer's pipeline stage as a badge you can change in place. A native select, so
@@ -17,6 +17,13 @@ export function StatusSelect({ customer }: { customer: Customer }) {
 
   return (
     <div className="relative inline-flex">
+      <span
+        aria-hidden
+        className={cn(
+          'pointer-events-none absolute top-1/2 left-2 size-1.5 -translate-y-1/2 rounded-full transition-colors duration-300',
+          STATUS_DOT[customer.status],
+        )}
+      />
       <select
         aria-label={`Stage for ${name}`}
         value={customer.status}
@@ -37,7 +44,7 @@ export function StatusSelect({ customer }: { customer: Customer }) {
           );
         }}
         className={cn(
-          'cursor-pointer appearance-none rounded-full py-0.5 pr-6 pl-2.5 text-xs font-medium ring-1 ring-inset transition-shadow hover:ring-2 focus:ring-2 focus:outline-none',
+          'h-6 cursor-pointer appearance-none rounded-md pr-6 pl-5 text-xs font-medium transition-[background-color,color,box-shadow] duration-300 hover:ring-1 hover:ring-current/20 focus:ring-2 focus:ring-accent/40 focus:outline-none',
           STATUS_STYLES[customer.status],
         )}
       >
@@ -49,10 +56,7 @@ export function StatusSelect({ customer }: { customer: Customer }) {
       </select>
       <ChevronDown
         aria-hidden
-        className={cn(
-          'pointer-events-none absolute top-1/2 right-1.5 size-3.5 -translate-y-1/2',
-          STATUS_TEXT[customer.status],
-        )}
+        className="pointer-events-none absolute top-1/2 right-1.5 size-3 -translate-y-1/2 opacity-60"
       />
     </div>
   );

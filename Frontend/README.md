@@ -57,9 +57,11 @@ src/
     hooks.ts             TanStack Query hooks used by components
     *Page.tsx            Route components; components/ for feature-only pieces
   components/
-    layout/              App shell: sidebar, mobile drawer, navigation items (navigation.ts)
-    ui/                  Design-system primitives: Button, Card, fields (FormField), Dialog,
-                         useModal, Avatar, EmptyState...
+    layout/              App shell: sidebar, mobile drawer, command palette (⌘K), page
+                         header/body (Page.tsx), navigation items (navigation.ts)
+    ui/                  Design-system primitives: Button/IconButton, Card, Badge, Avatar,
+                         fields (FormField), Table, PropertyList, Menu, Dialog, Tooltip, Kbd,
+                         SegmentedControl, EmptyState, Skeleton, useModal
     feedback/            Loading and error states, toast notifications (useToast)
   pages/                 App-level pages that belong to no feature (404, route errors)
   lib/                   Formatting, time zones (timezone.ts), URL state (useSearchParamsState),
@@ -174,15 +176,59 @@ following day, because the API's `to` is exclusive.
 
 ## UI
 
-- **Tokens:** Tailwind CSS v4, with a few tokens in `src/index.css` (`canvas` page background,
-  `chart` series colour). The font is Inter, self-hosted.
-- **Colours:** slate neutrals, with blue and violet accents: blue for primary actions and data,
-  the blue→violet gradient for brand and active states.
-- **Layout:** from the `lg` breakpoint, the sidebar is fixed and collapses to icons; the choice
-  is remembered in localStorage. Below `lg`, a top bar opens the same navigation in a drawer
-  (focus-trapped; closes on Escape, backdrop click or navigation).
+### Design system
+
+Everything visual is a named token in `src/index.css` (Tailwind CSS v4 `@theme`), used through
+the utilities Tailwind generates from it. Components never use raw palette colours (`slate-*`,
+`blue-*`) for chrome, so the look can be retuned in one place.
+
+| Token group | Utilities                                           | Use                                           |
+| ----------- | --------------------------------------------------- | --------------------------------------------- |
+| Surfaces    | `bg-surface`, `-subtle`, `-muted`, `-emphasis`      | Page, panels/sidebar, hover/chips, pressed    |
+| Lines       | `border-line`, `border-line-strong`                 | Hairlines and dividers; control borders       |
+| Text        | `text-fg`, `-muted`, `-subtle`, `-faint`            | Body, secondary, captions, placeholders/empty |
+| Ink         | `bg-ink`                                            | The primary action (near-black buttons)       |
+| Accent      | `accent`, `accent-fg`, `accent-soft`, `accent-line` | Links, focus, selection, data only            |
+| Feedback    | `success`, `warning`, `danger` (+ `-soft`)          | States and deltas, always with text/icons     |
+| Data        | `chart`, `chart-grid`, `chart-axis`                 | Chart series and chrome                       |
+| Elevation   | `shadow-xs`, `shadow-panel`, `shadow-popover`       | Controls, panels, menus/dialogs               |
+
+- **Type:** Inter, self-hosted. The scale is compact: `text-sm` is 13px (the body size),
+  `text-xs` 12px, `text-2xs` 11px for section labels.
+- **Stage colours** live with the stage labels (`features/customers/labels.ts`: `STATUS_STYLES`
+  for badges, `STATUS_DOT` for dots and bars), so a stage looks the same everywhere.
+- **Primitives** (`components/ui`): build pages from these rather than styling from scratch.
+  `Card`/`CardHeader` for panels, `Table`/`TH`/`TD` for record tables, `PropertyList` for a
+  record's attributes, `Badge`, `Avatar` (circle for people, square for organisations, tinted
+  per name), `Button`/`IconButton`, `Menu` (accessible menu button), `Tooltip`, `Kbd`,
+  `SegmentedControl`, `EmptyState`, `Skeleton`, and the form fields (`compact` for toolbars).
+
+### Brand
+
+- **Name:** KithbookCRM ("kith": the people you know; "book": your contact book). In UI
+  copy, write it as one word; the wordmark sets "Kithbook" in full weight and "CRM" quieter.
+- **Mark:** a book spine with two pages fanning open, forming a K; the two pages (white and
+  periwinkle) also read as two people side by side. Use `BrandGlyph` / `BrandMark` /
+  `Wordmark` from `components/layout/BrandMark.tsx` in the app.
+- **Files:** `public/favicon.svg` (the mark on its ink tile), `public/apple-touch-icon.png`,
+  and `public/brand/`: `kithbook-mark.svg` (tile), `kithbook-glyph.svg` (no tile, for light
+  backgrounds), `kithbook-logo.svg` (mark + wordmark; outline the text before print use).
+- **Colour:** `brand` (#7d97ff) is for the logo and brand moments only; UI state uses
+  `accent`. Keep clear space around the mark of at least a quarter of its width.
+
+### Layout and navigation
+
+- **Shell:** a light sidebar (workspace/account menu, search, Dashboard and Customers, the
+  pipeline stages as saved views with live counts, Trash, Settings). From `lg` it's sticky and
+  collapses to icons (remembered in localStorage); below `lg`, a top bar opens it in a drawer.
+- **Pages** use `PageHeader` (sticky top bar: breadcrumbs, title, summary, actions) and
+  `PageBody` from `components/layout/Page.tsx`. Content runs full width: record tables are
+  edge-to-edge, the dashboard adds a right-hand rail on `2xl`, and record pages put attributes
+  in a side panel beside the timeline.
+- **Command palette:** ⌘K / Ctrl+K (or Search in the sidebar) jumps to any page or stage, adds a
+  customer, or searches customers by name, company, email or phone.
 - **Adding a section:** add a route in `routes.tsx` and an entry in
-  `components/layout/navigation.ts`.
+  `components/layout/navigation.ts` (the sidebar and the command palette both read it).
 - **Only what's implemented:** don't add buttons or menu items for features that don't exist
   yet. Settings shows the account read-only because the API has no endpoint to edit it.
 
@@ -230,8 +276,8 @@ cursor (`useInfiniteQuery`, "Load older interactions"), grouped by day.
 
 Charts follow a few rules so they stay honest and accessible:
 
-- **One series per chart, in blue.** No dual axes. Violet is never used as a data colour: blue
-  and violet are indistinguishable for many colour-blind readers.
+- **One series per chart, in the `chart` colour.** No dual axes. Category colours (pipeline
+  stages) only ever echo a printed label, never carry meaning alone.
 - **Straight line segments.** Trend lines connect points directly, because the values are
   whole-number counts per day, week or month.
 - **Every value is readable without hovering.** Each trend chart has a "Show table" view, and

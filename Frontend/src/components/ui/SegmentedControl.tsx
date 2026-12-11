@@ -5,6 +5,7 @@ interface SegmentedControlProps<T extends string> {
   value: T;
   options: readonly { value: T; label: string; title?: string }[];
   onChange: (value: T) => void;
+  className?: string;
 }
 
 /** A row of mutually exclusive options, as toggle buttons (the pressed one is selected). */
@@ -13,12 +14,13 @@ export function SegmentedControl<T extends string>({
   value,
   options,
   onChange,
+  className,
 }: SegmentedControlProps<T>) {
   return (
     <div
       role="group"
       aria-label={label}
-      className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-xs"
+      className={cn('inline-flex h-8 rounded-lg bg-surface-muted p-0.5', className)}
     >
       {options.map((option) => {
         const selected = option.value === value;
@@ -30,10 +32,10 @@ export function SegmentedControl<T extends string>({
             title={option.title}
             onClick={() => onChange(option.value)}
             className={cn(
-              'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+              'rounded-md px-2.5 text-xs font-medium transition-colors',
               selected
-                ? 'bg-gradient-to-r from-blue-600 to-violet-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                ? 'bg-surface text-fg shadow-xs ring-1 ring-line'
+                : 'text-fg-muted hover:text-fg',
             )}
           >
             {option.label}

@@ -56,9 +56,34 @@ describe('settings', () => {
     const [current, other] = await within(sessions).findAllByRole('listitem');
     expect(current).toHaveTextContent('Chrome on Windows');
     expect(current).toHaveTextContent('This device');
-    expect(within(current!).queryByRole('button')).not.toBeInTheDocument();
+    // This device signs out on its own; other devices are signed out remotely.
+    expect(within(current!).getByRole('button', { name: 'Sign out of this device' })).toBeVisible();
     expect(other).toHaveTextContent('Safari on iOS');
     expect(other).toHaveTextContent('198.51.100.4');
+  });
+
+  it('signs out of this device only, back to the login page', async () => {
+    serveSessions([session({ current: true }), session({ id: otherSessionId, current: false })]);
+    let loggedOut = false;
+    let loggedOutEverywhere = false;
+    server.use(
+      http.post(apiUrl('/auth/logout'), () => {
+        loggedOut = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(apiUrl('/auth/logout-all'), () => {
+        loggedOutEverywhere = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user, router } = renderApp('/settings');
+
+    await user.click(await screen.findByRole('button', { name: 'Sign out of this device' }));
+
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(loggedOut).toBe(true);
+    expect(loggedOutEverywhere).toBe(false);
   });
 
   it('signs out another session', async () => {
