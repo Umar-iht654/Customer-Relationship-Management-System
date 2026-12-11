@@ -6,6 +6,7 @@
  * field errors are mapped back onto the form by `errorsFromApi`.
  */
 import { ApiError } from '../../api/errors.ts';
+import { isValidEmail, normalizeEmail } from '../../lib/email.ts';
 import type {
   CreateCustomerRequest,
   Customer,
@@ -51,14 +52,8 @@ export function valuesFromCustomer(customer: Customer): CustomerFormValues {
   };
 }
 
-/** Emails are stored trimmed and lower-cased; compare and search them the same way. */
-export const normalizeEmail = (email: string) => email.trim().toLowerCase();
-
-// One "@", something before it, and a dot-separated domain ending in 2+ letters.
-// Looser than the API's check, which has the final say.
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i;
-export const isValidEmail = (email: string) =>
-  email.length <= LIMITS.email && EMAIL_PATTERN.test(email);
+// Shared with sign-up; re-exported for the customer feature's existing imports.
+export { isValidEmail, normalizeEmail };
 
 const PHONE_CHARACTERS = /^[+\d\s().-]+$/;
 

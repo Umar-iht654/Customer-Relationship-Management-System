@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { authKeys, clearSessionData, login, logout, restoreSession } from './api.ts';
+import { authKeys, clearSessionData, login, logout, register, restoreSession } from './api.ts';
 
 /**
  * The signed-in user: `data` is the user, or null when signed out. Fetched once per page
@@ -20,6 +20,17 @@ export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: login,
+    onSuccess: (user) => {
+      queryClient.setQueryData(authKeys.session(), user);
+    },
+  });
+}
+
+/** Signs up; on success the user is signed in, as after a login. */
+export function useRegister() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: register,
     onSuccess: (user) => {
       queryClient.setQueryData(authKeys.session(), user);
     },

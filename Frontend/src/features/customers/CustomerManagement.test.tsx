@@ -273,6 +273,40 @@ describe('adding a customer', () => {
     expect(dialog()).toBeInTheDocument(); // still open, nothing lost
   });
 
+  it("keeps the API's field error until that field is changed", async () => {
+    server.use(
+      http.post(apiUrl('/customers'), () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Invalid request',
+              details: [{ path: 'email', message: 'must be a valid email address' }],
+              requestId: 'r1',
+            },
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    const { user } = renderApp('/customers');
+    await table();
+    await user.click(screen.getByRole('button', { name: 'Add customer' }));
+    const form = dialog();
+    await user.type(within(form).getByRole('textbox', { name: /First name/ }), 'Ada');
+    await user.type(within(form).getByRole('textbox', { name: /Last name/ }), 'Lovelace');
+    const email = within(form).getByRole('textbox', { name: /Email/ });
+    await user.type(email, 'ada@exämple.com');
+    await user.click(within(form).getByRole('button', { name: 'Add customer' }));
+    await waitFor(() => expect(email).toHaveFocus());
+
+    await user.tab(); // leave it unchanged: the server's verdict still stands
+    expect(email).toHaveAccessibleDescription('Must be a valid email address');
+
+    await user.type(email, 'x'); // changing it clears the server's error
+    expect(email).not.toHaveAttribute('aria-invalid');
+  });
+
   it('closes with Escape without saving, and returns focus to the button', async () => {
     const { user } = renderApp('/customers');
     await table();

@@ -1,5 +1,5 @@
-import { AlertCircle, ChevronDown } from 'lucide-react';
-import { type ComponentProps, type ReactNode, useId } from 'react';
+import { AlertCircle, ChevronDown, Eye, EyeOff } from 'lucide-react';
+import { type ComponentProps, type ReactNode, useId, useState } from 'react';
 import { cn } from '../../lib/cn.ts';
 
 const control =
@@ -32,6 +32,33 @@ export function Select({ className, children, ...props }: ComponentProps<'select
         aria-hidden
         className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-slate-400"
       />
+    </div>
+  );
+}
+
+/** A password input with a show/hide toggle, so people can check a long passphrase. */
+export function PasswordInput({ className, ...props }: Omit<ComponentProps<'input'>, 'type'>) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className={cn('relative', className)}>
+      <input
+        {...props}
+        type={visible ? 'text' : 'password'}
+        className={cn(control, 'pr-11 pl-3')}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? 'Hide password' : 'Show password'}
+        aria-pressed={visible}
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-slate-400 hover:text-slate-600"
+      >
+        {visible ? (
+          <EyeOff aria-hidden className="size-4" />
+        ) : (
+          <Eye aria-hidden className="size-4" />
+        )}
+      </button>
     </div>
   );
 }

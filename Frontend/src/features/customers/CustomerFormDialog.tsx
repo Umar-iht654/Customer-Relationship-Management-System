@@ -49,6 +49,10 @@ export function CustomerFormDialog({ customer, onClose }: CustomerFormDialogProp
   // Fields the user has typed in: only these are checked on blur (before any submit), so
   // tabbing past an empty field doesn't flag it straight away.
   const [edited, setEdited] = useState<ReadonlySet<FieldName>>(() => new Set());
+  // Fields whose error came from the API: kept on blur until the user changes the field.
+  const [serverErrorFields, setServerErrorFields] = useState<ReadonlySet<FieldName>>(
+    () => new Set(),
+  );
 
   // After a submit that found problems, move focus to the first one.
   useEffect(() => {
@@ -67,12 +71,16 @@ export function CustomerFormDialog({ customer, onClose }: CustomerFormDialogProp
   function setValue(name: FieldName, value: string) {
     setValues((current) => ({ ...current, [name]: value }));
     if (!edited.has(name)) setEdited((current) => new Set(current).add(name));
+    if (serverErrorFields.has(name)) {
+      setServerErrorFields((current) => new Set([...current].filter((f) => f !== name)));
+    }
     // Once a field shows an error, re-check it as the user fixes it.
     if (errors[name]) setErrors((current) => ({ ...current, [name]: validateField(name, value) }));
   }
 
   function checkField(name: FieldName) {
     if (!edited.has(name) && submitCount === 0) return;
+    if (serverErrorFields.has(name)) return; // the API's verdict stands until the field changes
     setErrors((current) => ({ ...current, [name]: validateField(name, values[name]) }));
   }
 
@@ -90,6 +98,7 @@ export function CustomerFormDialog({ customer, onClose }: CustomerFormDialogProp
       const fieldErrors = errorsFromApi(error);
       if (Object.keys(fieldErrors).length > 0) {
         setErrors(fieldErrors);
+        setServerErrorFields(new Set(Object.keys(fieldErrors) as FieldName[]));
         setSubmitCount((n) => n + 1);
       } else {
         setFormError(getErrorMessage(error));

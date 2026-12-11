@@ -1,7 +1,7 @@
 import { type QueryClient, matchQuery } from '@tanstack/react-query';
 import { api, refreshSession, unwrap } from '../../api/client.ts';
 import { setAccessToken } from '../../api/session.ts';
-import type { LoginRequest, User } from '../../api/types.ts';
+import type { LoginRequest, RegisterRequest, User } from '../../api/types.ts';
 
 export const authKeys = {
   all: ['auth'] as const,
@@ -29,6 +29,13 @@ export async function restoreSession(): Promise<User | null> {
 
 export async function login(credentials: LoginRequest): Promise<User> {
   const { data } = await unwrap(api.POST('/auth/login', { body: credentials }));
+  setAccessToken(data.accessToken);
+  return data.user;
+}
+
+/** Creates an account. The API signs the new user in straight away, like a login. */
+export async function register(details: RegisterRequest): Promise<User> {
+  const { data } = await unwrap(api.POST('/auth/register', { body: details }));
   setAccessToken(data.accessToken);
   return data.user;
 }

@@ -93,6 +93,13 @@ stable error codes), and show `error.message` (always safe to display).
 
 ### Authentication
 
+- **Sign up and log in:** `/register` and `/login` share `AuthLayout` and link to each other,
+  carrying over the email typed and the page the visitor was heading to. Sign-up signs the user
+  straight in, sends the browser's time zone (so the account's dashboards are right from the
+  start), and mirrors the API's password policy: 15–128 characters, no forced character types.
+- **Server errors stay put:** an error the API returned for a field (such as "An account with
+  this email already exists") stays until that field is changed, rather than clearing on blur.
+
 - **Access token:** kept in memory only (`api/session.ts`), never in localStorage, and sent as
   `Authorization: Bearer`.
 - **Refresh token:** an httpOnly cookie that page scripts can't read. On page load

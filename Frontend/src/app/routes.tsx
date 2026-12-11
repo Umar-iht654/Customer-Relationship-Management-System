@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 import { LoadingState } from '../components/feedback/LoadingState.tsx';
 import { AppLayout } from '../components/layout/AppLayout.tsx';
 import { LoginPage } from '../features/auth/LoginPage.tsx';
+import { RegisterPage } from '../features/auth/RegisterPage.tsx';
 import { RequireAuth } from '../features/auth/RequireAuth.tsx';
 import { LandingPage } from '../features/landing/LandingPage.tsx';
 import { NotFoundPage } from '../pages/NotFoundPage.tsx';
@@ -22,6 +23,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/', element: <LandingPage /> },
       { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
       {
         // Everything below requires a signed-in user.
         element: <RequireAuth />,

@@ -51,12 +51,20 @@ export function LandingPage() {
               central dashboard.
             </p>
 
-            <Link
-              to="/login"
-              className="mt-8 inline-flex rounded-lg bg-blue-500 px-5 py-2.5 font-medium text-white hover:bg-blue-400"
-            >
-              Log in
-            </Link>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link
+                to="/register"
+                className="inline-flex rounded-lg bg-blue-500 px-5 py-2.5 font-medium text-white hover:bg-blue-400"
+              >
+                Create an account
+              </Link>
+              <Link
+                to="/login"
+                className="inline-flex rounded-lg border border-slate-700 px-5 py-2.5 font-medium text-slate-200 hover:bg-slate-800"
+              >
+                Log in
+              </Link>
+            </div>
 
             <div className="mt-8 flex flex-wrap gap-3">
               <span className="rounded-full bg-slate-800 px-4 py-2 text-sm text-slate-300">
