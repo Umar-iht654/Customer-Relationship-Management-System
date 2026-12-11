@@ -61,6 +61,26 @@ describe('scope', () => {
     expect(res.body.meta.total).toBe(2);
   });
 
+  it("never finds another user's customers by search or exact email", async () => {
+    // The frontend's live duplicate-email check uses ?email=, so a leak here would show
+    // one account the names of another account's customers.
+    await seed([{ firstName: 'Mine', lastName: 'Only', email: 'mine@acme.com' }]);
+    const other = await createAuthedUser();
+    await createTestCustomer(other.user.id, {
+      firstName: 'Secret',
+      lastName: 'Contact',
+      email: 'shared@acme.com',
+      company: 'Rival Ltd',
+    });
+
+    for (const query of ['?email=shared@acme.com', '?q=secret', '?q=rival', '?q=shared@acme']) {
+      const res = await list(query);
+      expect(res.status, query).toBe(200);
+      expect(names(res), query).toEqual([]);
+    }
+    expect(names(await list('?deleted=true&q=secret'))).toEqual([]);
+  });
+
   it('lists the trash with deleted=true', async () => {
     await seed([{ firstName: 'Active', lastName: 'One' }]);
     await createTestCustomer(userId, {
