@@ -1,4 +1,13 @@
-# Weekly pull requests for outdated or vulnerable dependencies. Each one runs that project's CI.
+# Weekly pull requests for outdated dependencies. Each one runs that project's CI.
+#
+# npm: only minor and patch updates are automatic, grouped into one PR per project, so a week's
+# updates land (or fail CI) together. Major versions are skipped for every dependency:
+# they can drop Node versions, change APIs or require peers to move in step (e.g. @types/node
+# 26 for a Node 24 runtime, TypeScript 7 before typescript-eslint and openapi-typescript
+# support it), and should be upgraded deliberately, one at a time, with the release notes.
+# CI's `npm audit` still fails the build if a vulnerable version is in use.
+#
+# Majors to review by hand: `npm outdated` in Backend/ and Frontend/ lists them.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -6,11 +15,18 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
     groups:
-      # One PR for routine minor/patch updates instead of one per package.
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # TypeScript doesn't follow semver: minor releases can break the build, and
+      # typescript-eslint supports only a fixed range (currently <6.1). Upgrade together.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-minor"]
       # Prisma's CLI, client and adapter must move together and are pinned to the same
       # exact version; upgrade them deliberately rather than via automated PRs.
       - dependency-name: "prisma"
@@ -21,15 +37,29 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
     groups:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # openapi-typescript only supports TypeScript 5.x; move to 6 when it does.
-      - dependency-name: "typescript"
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # As above. The frontend also stays on TypeScript 5.x until openapi-typescript
+      # supports 6 (it generates the API types).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "ci"
+    # Workflows pin actions to a major tag (actions/checkout@v7), which already follows
+    # minor and patch releases, so the only updates proposed here are new majors. They're
+    # allowed (old majors get deprecated and stop working) but grouped into one PR, and
+    # a PR that changes a workflow runs that workflow, so CI checks them before merge.
+    groups:
+      actions:
+        patterns: ["*"]

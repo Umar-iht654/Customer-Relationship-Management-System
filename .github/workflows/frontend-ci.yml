@@ -1,13 +1,24 @@
 name: Frontend CI
 
-# Runs for frontend changes, and for backend source changes because they can change the
-# API's OpenAPI document that the frontend's types are generated from.
+# Runs for frontend changes, and for backend changes that can alter the API's OpenAPI
+# document the frontend's types are generated from: its source, and its dependencies
+# (a zod or zod-openapi update can change the generated document).
 on:
   push:
     branches: [main]
-    paths: ["Frontend/**", "Backend/src/**", ".github/workflows/frontend-ci.yml"]
+    paths:
+      - "Frontend/**"
+      - "Backend/src/**"
+      - "Backend/package.json"
+      - "Backend/package-lock.json"
+      - ".github/workflows/frontend-ci.yml"
   pull_request:
-    paths: ["Frontend/**", "Backend/src/**", ".github/workflows/frontend-ci.yml"]
+    paths:
+      - "Frontend/**"
+      - "Backend/src/**"
+      - "Backend/package.json"
+      - "Backend/package-lock.json"
+      - ".github/workflows/frontend-ci.yml"
   workflow_dispatch: # allow manual runs from the Actions tab
 
 concurrency:
@@ -19,9 +30,15 @@ permissions:
 
 jobs:
   check:
-    name: Check
+    name: Check (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # package.json "engines" promises Node 22.22+ (React Router's minimum); test the
+        # oldest and newest supported. setup-node resolves "22" to the latest 22.x.
+        node: [22, 24]
     defaults:
       run:
         working-directory: Frontend
@@ -31,7 +48,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: |
             Frontend/package-lock.json
@@ -69,6 +86,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: frontend-coverage
+          name: frontend-coverage-node-${{ matrix.node }}
           path: Frontend/coverage
           retention-days: 7
