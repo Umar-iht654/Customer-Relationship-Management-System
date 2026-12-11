@@ -8,6 +8,11 @@ import {
 import { createCustomerRouter } from './modules/customers/customer.routes.js';
 import { createDashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { createCustomerNoteRouter, createNoteRouter } from './modules/notes/note.routes.js';
+import {
+  createCustomerReminderRouter,
+  createReminderRouter,
+} from './modules/reminders/reminder.routes.js';
 
 /** All API routes, mounted under /api/v1 in app.ts. Add new feature modules here. */
 export function createApiRouter(): Router {
@@ -24,8 +29,12 @@ export function createApiRouter(): Router {
   router.use('/auth', createAuthRouter());
   // Nested customer routes first, so /customers/:id/... isn't routed through the customer router.
   router.use('/customers/:customerId/contact-history', createCustomerContactHistoryRouter());
+  router.use('/customers/:customerId/notes', createCustomerNoteRouter());
+  router.use('/customers/:customerId/reminders', createCustomerReminderRouter());
   router.use('/customers', createCustomerRouter());
   router.use('/contact-history', createContactHistoryRouter());
+  router.use('/notes', createNoteRouter());
+  router.use('/reminders', createReminderRouter());
   router.use('/dashboard', createDashboardRouter());
   router.use(createDocsRouter()); // /openapi.json and /docs
 

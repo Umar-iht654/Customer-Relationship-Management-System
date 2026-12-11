@@ -1,8 +1,8 @@
-import { MessagesSquare, Pencil, Plus, SearchX, Trash2 } from 'lucide-react';
+import { History, MessagesSquare, Pencil, Plus, SearchX, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { ContactHistoryEntry, ContactType } from '../../api/types.ts';
 import { ErrorState } from '../../components/feedback/ErrorState.tsx';
-import { Button } from '../../components/ui/Button.tsx';
+import { Button, IconButton } from '../../components/ui/Button.tsx';
 import { Card, CardHeader } from '../../components/ui/Card.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { FormField, Input, Select } from '../../components/ui/fields.tsx';
@@ -15,6 +15,7 @@ import { useTimeline } from './hooks.ts';
 import { InteractionFormDialog } from './InteractionFormDialog.tsx';
 import { CONTACT_TYPE_KEYS, CONTACT_TYPES, contactTypeNoun } from './labels.ts';
 import { type TimelineFilterState, useTimelineFilters } from './useTimelineFilters.ts';
+import { stagger } from '../../lib/motion.ts';
 
 interface ContactTimelineProps {
   customerId: string;
@@ -40,7 +41,7 @@ export function ContactTimeline({ customerId, customerName, timeZone }: ContactT
   const entries = timeline.data?.pages.flatMap((page) => page.data) ?? [];
   const recordButton = (
     <Button size="sm" variant="primary" onClick={() => setDialog({ type: 'record' })}>
-      <Plus aria-hidden className="size-4" />
+      <Plus aria-hidden className="size-3.5" />
       Record interaction
     </Button>
   );
@@ -49,6 +50,7 @@ export function ContactTimeline({ customerId, customerName, timeZone }: ContactT
     <Card aria-labelledby={titleId}>
       <CardHeader
         titleId={titleId}
+        icon={<History aria-hidden />}
         title="Contact history"
         description={`Calls, emails, meetings and messages, ${filters.order === 'asc' ? 'oldest' : 'newest'} first`}
         action={recordButton}
@@ -61,22 +63,25 @@ export function ContactTimeline({ customerId, customerName, timeZone }: ContactT
         onClear={clear}
       />
 
-      <div className="px-5 pb-5">
+      <div className="px-4 pb-4">
         {rangeError ? null : timeline.isPending ? (
-          <div className="space-y-4 pt-2" aria-hidden>
+          <div className="space-y-3 pt-4" aria-hidden>
             {Array.from({ length: 3 }, (_, i) => (
               <Skeleton key={i} className="h-16" />
             ))}
           </div>
         ) : timeline.isError ? (
-          <ErrorState
-            error={timeline.error}
-            title="Couldn't load the contact history"
-            onRetry={() => void timeline.refetch()}
-          />
+          <div className="pt-4">
+            <ErrorState
+              error={timeline.error}
+              title="Couldn't load the contact history"
+              onRetry={() => void timeline.refetch()}
+            />
+          </div>
         ) : entries.length === 0 ? (
           isFiltered ? (
             <EmptyState
+              compact
               icon={SearchX}
               title="No interactions match these filters"
               description="Try other types or dates, or clear the filters."
@@ -84,6 +89,7 @@ export function ContactTimeline({ customerId, customerName, timeZone }: ContactT
             />
           ) : (
             <EmptyState
+              compact
               icon={MessagesSquare}
               title="No interactions yet"
               description={`Record calls, emails, meetings and messages with ${customerName} to build their history.`}
@@ -167,15 +173,15 @@ function TimelineFilterBar({
     });
   const chip = (pressed: boolean) =>
     cn(
-      'flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-colors',
+      'flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors',
       pressed
-        ? 'border-blue-500 bg-blue-50 text-blue-700'
-        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+        ? 'border-accent-line bg-accent-soft text-accent-fg'
+        : 'border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg',
     );
 
   return (
-    <div className="space-y-4 border-b border-slate-200/80 px-5 pt-4 pb-5">
-      <div role="group" aria-label="Interaction types" className="flex flex-wrap gap-2">
+    <div className="space-y-3 border-b border-line bg-surface-subtle px-4 pt-3 pb-3.5">
+      <div role="group" aria-label="Interaction types" className="flex flex-wrap gap-1.5">
         <button
           type="button"
           aria-pressed={filters.types.length === 0}
@@ -202,11 +208,12 @@ function TimelineFilterBar({
         })}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-start">
+      <div className="grid gap-2.5 sm:grid-cols-[repeat(3,minmax(0,11rem))_auto] sm:items-start">
         <FormField label="From" error={rangeError} markOptional={false}>
           {(props) => (
             <Input
               {...props}
+              compact
               type="date"
               value={filters.from}
               max={filters.to || undefined}
@@ -218,6 +225,7 @@ function TimelineFilterBar({
           {(props) => (
             <Input
               {...props}
+              compact
               type="date"
               value={filters.to}
               min={filters.from || undefined}
@@ -229,6 +237,7 @@ function TimelineFilterBar({
           {(props) => (
             <Select
               {...props}
+              compact
               value={filters.order}
               onChange={(e) => onChange({ order: e.target.value === 'asc' ? 'asc' : 'desc' })}
             >
@@ -238,7 +247,7 @@ function TimelineFilterBar({
           )}
         </FormField>
         {isFiltered && (
-          <Button variant="ghost" onClick={onClear} className="sm:mt-7">
+          <Button size="sm" variant="ghost" onClick={onClear} className="sm:mt-6">
             Clear filters
           </Button>
         )}
@@ -268,11 +277,12 @@ function DayGroups({
   }
 
   return (
-    <div className="space-y-6 pt-5">
+    <div className="space-y-5 pt-4">
       {groups.map((group) => (
         <section key={group.day} aria-label={dayLabel(group.day, today)}>
-          <h3 className="mb-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+          <h3 className="mb-2.5 flex items-center gap-3 text-2xs font-semibold tracking-wide text-fg-subtle uppercase">
             {dayLabel(group.day, today)}
+            <span aria-hidden className="h-px flex-1 bg-line" />
           </h3>
           <ol className="space-y-0">
             {group.entries.map((entry, index) => (
@@ -281,6 +291,7 @@ function DayGroups({
                 entry={entry}
                 timeZone={timeZone}
                 isLast={index === group.entries.length - 1}
+                index={index}
                 onEdit={() => onEdit(entry)}
                 onDelete={() => onDelete(entry)}
               />
@@ -313,12 +324,14 @@ function TimelineEntry({
   entry,
   timeZone,
   isLast,
+  index,
   onEdit,
   onDelete,
 }: {
   entry: ContactHistoryEntry;
   timeZone: string;
   isLast: boolean;
+  index: number;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -327,44 +340,37 @@ function TimelineEntry({
   const when = formatDateTime(entry.contactDate, timeZone);
 
   return (
-    <li className="relative flex gap-3 pb-5 last:pb-0">
-      {!isLast && <span aria-hidden className="absolute top-9 bottom-0 left-4 w-px bg-slate-200" />}
-      <span className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-50 to-violet-50 text-blue-600 ring-1 ring-blue-100">
-        <Icon aria-hidden className="size-4" />
+    <li style={stagger(index)} className="animate-rise-in relative flex gap-3 pb-3 last:pb-0">
+      {!isLast && <span aria-hidden className="absolute top-8 bottom-0 left-3.5 w-px bg-line" />}
+      <span className="relative mt-1.5 flex size-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-fg-muted shadow-xs">
+        <Icon aria-hidden className="size-3.5" />
       </span>
-      <div className="group min-w-0 flex-1 rounded-xl border border-slate-200/80 bg-white px-4 py-3">
+      <div className="group min-w-0 flex-1 rounded-lg border border-line bg-surface px-3.5 py-2.5 transition-colors hover:border-line-strong">
         <div className="flex items-start justify-between gap-3">
           <p className="text-sm">
-            <span className="font-medium text-slate-900">{noun}</span>
-            <time dateTime={entry.contactDate} title={when} className="ml-2 text-slate-500">
+            <span className="font-medium text-fg">{noun}</span>
+            <time dateTime={entry.contactDate} title={when} className="ml-2 text-xs text-fg-subtle">
               {timeFormat(timeZone).format(new Date(entry.contactDate))}
             </time>
           </p>
-          <div className="-mt-1 -mr-2 flex shrink-0 gap-0.5">
-            <button
-              type="button"
-              onClick={onEdit}
-              aria-label={`Edit ${noun.toLowerCase()} on ${when}`}
-              title="Edit"
-              className="flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-            >
+          <div className="-mt-1 -mr-1.5 flex shrink-0 gap-0.5 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
+            <IconButton size="sm" onClick={onEdit} label={`Edit ${noun.toLowerCase()} on ${when}`}>
               <Pencil aria-hidden className="size-3.5" />
-            </button>
-            <button
-              type="button"
+            </IconButton>
+            <IconButton
+              size="sm"
+              tone="danger"
               onClick={onDelete}
-              aria-label={`Delete ${noun.toLowerCase()} on ${when}`}
-              title="Delete"
-              className="flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600"
+              label={`Delete ${noun.toLowerCase()} on ${when}`}
             >
               <Trash2 aria-hidden className="size-3.5" />
-            </button>
+            </IconButton>
           </div>
         </div>
-        <p className="mt-1 text-sm whitespace-pre-line text-slate-700">{entry.summary}</p>
+        <p className="mt-0.5 text-sm whitespace-pre-line text-fg">{entry.summary}</p>
         {entry.outcome && (
-          <p className="mt-2 text-sm text-slate-500">
-            <span className="font-medium text-slate-600">Outcome:</span> {entry.outcome}
+          <p className="mt-2 border-t border-line pt-2 text-sm text-fg-muted">
+            <span className="font-medium text-fg">Outcome:</span> {entry.outcome}
           </p>
         )}
       </div>

@@ -87,6 +87,8 @@ tests/                 unit/ and integration/ (supertest against the real test d
 | `POST /auth/logout`                | refresh cookie | End this session                            |
 | `POST /auth/logout-all`            | access token   | End every session                           |
 | `GET /auth/me`                     | access token   | The logged-in user                          |
+| `PATCH /auth/me`                   | access token   | Change name, business name or time zone     |
+| `POST /auth/password`              | access token   | Change password (signs out other sessions)  |
 | `GET /auth/sessions`               | access token   | Active sessions (devices)                   |
 | `DELETE /auth/sessions/:sessionId` | access token   | End one session                             |
 
@@ -106,12 +108,31 @@ the whole session. A session dies after 7 days unused or 30 days after login, wh
 Logout, log out everywhere and reuse detection take effect immediately, because every authenticated
 request checks its session is still active.
 
+**Account changes.** `PATCH /auth/me` changes any of `name` (1–100), `businessName` (1–150) and
+`timezone` (a canonical IANA name, validated like registration; fixed offsets are refused). Send only
+what changes. Email can't be changed here: changing the sign-in address safely needs the new address
+verified first. `POST /auth/password` takes `currentPassword` and `newPassword`:
+
+- the current password is checked against the stored argon2id hash; a wrong one is a
+  `400 VALIDATION_ERROR` on `body.currentPassword`, deliberately not a 401 (which clients treat as
+  "session expired");
+- the new password must meet the policy and differ from the current one;
+- on success every **other** session is revoked at once (`revokedReason: PASSWORD_CHANGED`), since a
+  password is often changed because it was exposed; the session making the change stays signed in.
+  The response says how many were signed out: `{ "otherSessionsSignedOut": 2 }`;
+- wrong current passwords are limited to 5 per account per 15 minutes, so a stolen but still
+  signed-in session can't be used to guess the password (mistakes with the new password, such as
+  one that's too short, don't count);
+- the new hash and the sign-outs are written in one transaction: never a changed password with
+  the old sessions still alive.
+
 **Protections.**
 
 - Passwords: argon2id (OWASP parameters), 15-128 characters (NIST minimum for password-only login), no forced character classes.
 - Login errors don't reveal whether an email is registered (same message and timing).
 - Rate limits: login 10 failures per account and 20 per IP per 15 minutes; registration 5 per IP per
-  hour; refresh 60 per IP per 15 minutes; everything 500 per IP per 15 minutes.
+  hour; refresh 60 per IP per 15 minutes; wrong current passwords 5 per account per 15 minutes;
+  profile updates 30 per account per 15 minutes; everything 500 per IP per 15 minutes.
 - CSRF: the cookie endpoints reject browser requests from origins not in `CORS_ORIGINS`, on top of
   `SameSite` cookies.
 - Auth responses are sent with `Cache-Control: no-store`.
@@ -208,6 +229,71 @@ GET /contact-history?limit=20&cursor=<nextCursor>   (same filters and order)  ..
 
 See decision 10 in [`Docs/databaseDesign.md`](../Docs/databaseDesign.md) for how the cursor query is
 kept fast at any depth.
+
+## Notes
+
+Free-text notes on a customer: standing information (preferences, key contacts, account details), kept
+separate from the contact history of individual interactions. Same rules as contact history: login
+required, only the user's own notes, other users' notes return `404`, and a customer's notes are hidden
+while it's in the trash and come back when it's restored.
+
+| Endpoint                            | Purpose                          |
+| ----------------------------------- | -------------------------------- |
+| `GET /customers/:customerId/notes`  | A customer's notes, newest first |
+| `POST /customers/:customerId/notes` | Add a note                       |
+| `GET /notes/:id`                    | One note                         |
+| `PATCH /notes/:id`                  | Change the note's content        |
+| `DELETE /notes/:id`                 | Soft delete                      |
+
+**Content:** `content` is required, 1 to 10,000 characters, and multiline: line breaks and inner spacing
+are kept, Windows line endings become `\n`, and leading/trailing blank space is trimmed.
+
+**Edited notes:** each note has `createdAt`, `updatedAt` and `editedAt`, which is `null` until the
+content is changed and then the time of the last edit. A new note's `createdAt` and `updatedAt` are set
+from one clock reading (by default the database sets one and Prisma the other, a few milliseconds
+apart), so "edited" is exact. Saving the same content again is a no-op and doesn't mark the note edited;
+deleting doesn't touch `updatedAt`.
+
+**Listing:** newest first (`createdAt`, then `id`), cursor-paged like contact history: `limit` (1–100,
+default 20) and `cursor` from `meta.nextCursor`.
+
+## Reminders
+
+Follow-up reminders on customers: what to do, and when it's due. Same rules as notes: login required,
+only the user's own reminders (others return `404`), and a customer's reminders are hidden while it's in
+the trash and come back when it's restored.
+
+| Endpoint                                | Purpose                                                 |
+| --------------------------------------- | ------------------------------------------------------- |
+| `GET /reminders?view=&customerId=`      | Reminders in a view, across customers or for one        |
+| `GET /reminders/counts?customerId=`     | How many are overdue, due today, upcoming and completed |
+| `POST /customers/:customerId/reminders` | Add a reminder                                          |
+| `GET /reminders/:id`                    | One reminder                                            |
+| `PATCH /reminders/:id`                  | Change the title or due date, or complete / reopen it   |
+| `DELETE /reminders/:id`                 | Soft delete                                             |
+
+**Adding:** `title` (1–200 characters) and `dueDate` (ISO 8601 with a time zone, between 1900 and 2200)
+are required. A past due date is allowed (something already overdue). New reminders are open.
+
+**Views** (`view`, default `open`), worked out in the account's time zone (`user.timezone`), so "today"
+means the user's today wherever the server runs:
+
+| View        | Which                                             | Order                   |
+| ----------- | ------------------------------------------------- | ----------------------- |
+| `open`      | Not completed                                     | Soonest due first       |
+| `overdue`   | Open and due before now (including earlier today) | Soonest due first       |
+| `today`     | Open and due between now and the end of today     | Soonest due first       |
+| `upcoming`  | Open and due after today                          | Soonest due first       |
+| `completed` | Completed                                         | Most recently due first |
+| `all`       | Everything                                        | Soonest due first       |
+
+The end of today is the next local midnight, computed by Postgres
+(`date_trunc('day', now AT TIME ZONE tz) + 1 day`), so daylight-saving changes are handled. Lists are
+cursor-paged by (`dueDate`, `id`) like contact history (`limit` 1–100, default 20). `counts` returns
+`{ overdue, today, upcoming, open, completed }` (`open` = the first three).
+
+**Completing:** `PATCH { "completed": true }` completes, `false` reopens. The model has no completion
+timestamp, so completed reminders are ordered by due date.
 
 ## Dashboard
 

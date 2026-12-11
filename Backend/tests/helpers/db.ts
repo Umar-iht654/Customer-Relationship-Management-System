@@ -53,3 +53,31 @@ export function createTestContactHistory(
     },
   });
 }
+
+export function createTestNote(
+  userId: string,
+  customerId: string,
+  overrides: Partial<Prisma.NoteUncheckedCreateInput> = {},
+) {
+  const now = new Date();
+  return prisma.note.create({
+    data: {
+      userId,
+      customerId,
+      content: 'Test note',
+      createdAt: now,
+      updatedAt: now,
+      ...overrides,
+    },
+  });
+}
+
+export function createTestReminder(
+  userId: string,
+  customerId: string,
+  overrides: Partial<Prisma.ReminderUncheckedCreateInput> = {},
+) {
+  return prisma.reminder.create({
+    data: { userId, customerId, title: 'Follow up', dueDate: new Date(), ...overrides },
+  });
+}

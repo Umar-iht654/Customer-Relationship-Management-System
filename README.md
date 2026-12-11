@@ -1,4 +1,6 @@
-# Customer Relationship Management System
+# KithbookCRM
+
+The simple CRM for small businesses: customer relationships, without the clutter.
 
 A full-stack CRM web application designed to help small businesses manage customers, track contact history, schedule follow-up reminders, record notes and monitor sales pipeline activity from one dashboard.
 
@@ -19,17 +21,15 @@ This CRM system provides a central place to manage customer relationships. Users
 Built:
 
 * **Customer management** — add, edit, search, filter and sort customers; move them to a trash and restore them; duplicate-email warnings.
-* **Customer profiles** — details, contact links, pipeline stage and the full contact history in one place.
+* **Customer profiles** — details, contact links, pipeline stage, notes and the full contact history in one place.
 * **Contact history** — record, edit and delete calls, emails, meetings and messages on a timeline filtered by type and date.
+* **Notes** — keep important information about a customer (preferences, key contacts, account details) on their profile, separate from the contact history; add, edit and delete multiline notes, with creation dates and an "edited" marker.
+* **Follow-up reminders** — schedule follow-ups on customers; a Reminders page with overdue, due-today, upcoming and completed views (in your own time zone), a due count in the navigation, and each customer's reminders on their profile; add, edit, complete (with undo) and delete them.
 * **Sales pipeline stages** — move customers through New Lead, Contacted, Interested, Proposal Sent, Won and Lost from the list or their profile.
-* **Dashboard** — customer totals, win rate, open pipeline, new customers and interactions over time, stage and source breakdowns, customers needing follow-up, and recent activity.
+* **Pipeline board** — a Kanban view of the six stages: drag customer cards between columns (with a mouse, touch or the keyboard, or a card's menu) to change their stage, with undo; columns show live counts and can be collapsed, and the board can be searched and filtered by source.
+* **Dashboard** — customer totals, win rate, open pipeline, new customers and interactions over time, interactions by type, the most contacted customers, stage and source breakdowns, a reminders summary (overdue, due today, upcoming and what's next), customers needing follow-up, and recent activity.
 * **Authentication** — sign up, log in, sessions on several devices, and signing out one or all of them; every user sees only their own data.
-
-Planned:
-
-* **Follow-up reminders** — schedule and track upcoming or overdue follow-ups.
-* **Notes** — save important customer information.
-* **Pipeline board** — a drag-and-drop view of the stages.
+* **Account settings** — change your name, business name and time zone, and your password (checked against the current one, with other devices signed out).
 
 ---
 
@@ -60,10 +60,10 @@ Planned:
 * ✅ Log in and sign up
 * ✅ Dashboard
 * ✅ Customers (with the trash, and add/edit forms)
-* ✅ Customer profile, with contact history
-* ✅ Settings (account details and active sessions)
-* Pipeline board (planned)
-* Reminders (planned)
+* ✅ Customer profile, with contact history, notes and reminders
+* ✅ Reminders
+* ✅ Settings (profile, time zone, password and active sessions)
+* ✅ Pipeline board
 
 ---
 
@@ -153,13 +153,14 @@ Two GitHub Actions workflows run on pull requests and pushes to `main`:
    * ✅ Backend foundation: TypeScript, validation, error handling, logging, security middleware, automated tests and CI.
 3. ✅ Build user registration, login and protected routes (with refresh-token rotation, reuse detection, session management and rate limiting).
 4. ✅ Implement customer CRUD functionality (search, filtering, sorting, paging, soft delete with restore, duplicate-email warnings).
-5. Add customer profiles, notes and contact history.
+5. ✅ Add customer profiles, notes and contact history.
    * ✅ Contact history: record, view, update and soft-delete interactions; timeline and activity feed with type/date filters, chronological ordering and cursor paging.
    * ✅ Customer profiles: details, inline editing and stage changes, and a filterable contact-history timeline (record, edit and delete interactions).
-   * Notes.
+   * ✅ Notes: add, edit and delete multiline notes on a customer's profile, newest first with cursor paging, creation dates and an "edited" marker; separate from contact history.
 6. Add follow-up reminders and pipeline status updates.
    * ✅ Pipeline stage changes from the customer list and profile.
-   * Reminders, and a pipeline board.
+   * ✅ Reminders: create, edit, complete/reopen and soft-delete follow-ups; overdue / today / upcoming / completed views in the account time zone, counts, a Reminders page and a profile panel.
+   * ✅ Pipeline board: a Kanban page with draggable customer cards (mouse, touch and keyboard) that change stage through the existing API, with optimistic moves, undo and rollback on failure.
 7. ✅ Build the dashboard with CRM statistics (customer totals and win rate, status and source breakdowns, new-customer and interaction trends in the user's time zone, most-contacted customers, customers needing follow-up, recent activity). Reminder metrics follow with the reminders feature.
 8. ✅ Build the frontend: TypeScript React app with a typed API client generated from the OpenAPI document, responsive layout, dashboard, customer management, profiles and contact history, sign up and log in, and settings.
 9. Deploy the project.
@@ -184,7 +185,8 @@ A living list, kept up to date as the project develops. Most limitations are del
 
 | Limitation | Impact | Possible fix |
 | ---------- | ------ | ------------ |
-| No password reset, password change or email verification | A user who forgets their password is locked out; anyone can register with an email they don't own | Email-based reset and verification flows; changing a password should revoke all other sessions |
+| No password reset or email verification | A user who forgets their password is locked out (signed-in users can change theirs in Settings); anyone can register with an email they don't own | Email-based reset and verification flows |
+| A login racing a password change can survive it | A login that checked the old password a moment before the change, and creates its session just after, isn't signed out (a window of milliseconds) | Record a `passwordChangedAt` and reject sessions created from an older password |
 | Registration reveals whether an email already has an account (`409`) | Lets someone check if a given email is registered (rate-limited to 5 sign-ups per hour per IP) | Respond identically either way and send an email instead (needs email verification) |
 | The per-account login limit can be used to lock a user out | Ten deliberate wrong passwords block that account's logins for up to 15 minutes | Add CAPTCHA or progressive delays instead of a hard block; MFA reduces the need for strict limits |
 | Rate-limit counters are stored in memory | Counters reset on restart and are not shared between multiple API instances | Shared store (e.g. Redis) before scaling beyond one instance |
@@ -233,7 +235,6 @@ A living list, kept up to date as the project develops. Most limitations are del
 | No monitoring, metrics or log aggregation | Logs are structured JSON but only go to stdout | Ship logs to a log service; add health-check alerts and basic metrics |
 | Major dependency upgrades aren't automated | Dependabot only proposes minor and patch npm updates (TypeScript not even minors), so majors pile up until someone upgrades them by hand | Review `npm outdated` in each project regularly and upgrade one major at a time; CI's `npm audit` flags vulnerable versions meanwhile |
 | API docs (`/api/v1/docs`) are public in every environment | Anyone can read the API description (it contains no secrets or data) | Decide whether to disable or protect them in production |
-| `User.timezone` can only be set at registration | There's no endpoint to change it, so a user who moves (or picked the wrong zone) gets dashboard buckets in the wrong time zone | A profile-update endpoint |
 | Time zone names must exist in both Node and PostgreSQL | Registration only accepts canonical IANA names (fixed offsets like `+05:00` are rejected because PostgreSQL reads them with the sign reversed), and all 418 of Node's names exist in PostgreSQL 18 today. If Node's time zone data gets ahead of the database's, a brand-new zone could make that user's dashboard fail | Validate against `pg_timezone_names` at registration, or keep the database's time zone data updated |
 
 #### Dashboard
@@ -242,20 +243,26 @@ A living list, kept up to date as the project develops. Most limitations are del
 | ---------- | ------ | ------------ |
 | Computed live on every request | Fast at small-business scale (under ~40 ms per query for an account with 100k interactions), but cost grows with account size and every page load recomputes | Short-lived caching, or pre-aggregated daily counts |
 | Comparisons use a partial current period | `30d` includes today so far but compares with 30 complete days, which slightly understates current activity early in the day | Compare like-for-like (same time of day), or mark the current bucket as partial in the UI |
-| No reminder metrics | Overdue and upcoming follow-ups aren't shown | Add with the reminders feature |
-| "Needs follow-up" ignores plans | A customer deliberately scheduled for later still appears | Exclude customers with an upcoming reminder once reminders exist |
+| "Needs follow-up" ignores plans | A customer with an upcoming reminder still appears as gone quiet | Exclude customers with an open reminder |
 | Recent activity only covers interactions and new customers | Edits, status changes, deletions and restores don't appear | An activity log (and status history, above) |
+
+#### Reminders
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| No completion time | Completed reminders are ordered by due date, not when they were done | Add a `completedAt` column |
+| No repeats | A recurring follow-up has to be re-added each time | A recurrence rule, creating the next reminder on completion |
 
 #### Frontend
 
 | Limitation | Impact | Possible fix |
 | ---------- | ------ | ------------ |
-| Account details can't be changed in the app | Settings shows name, business, email and time zone read-only, because the API has no endpoint to update them | Profile and password-change endpoints, then edit forms in Settings |
-| The account time zone is detected once, at sign-up | It comes from the browser (or UTC if the browser's zone isn't recognised) and can't be changed afterwards (see `User.timezone` above) | A time zone setting, with the profile endpoint |
+| The sign-in email can't be changed | Settings shows it but can't edit it | An email-change flow that verifies the new address before switching |
 | The customer list filters one stage and one source at a time | The API accepts several of each, but the list's dropdowns pick one | Multi-select filters, like the timeline's type chips |
 | Deleting an interaction is permanent in the app | There's no trash for interactions (see Contact history), so the confirmation says it can't be undone and no Undo is offered | Use the restore endpoint once it exists, and offer Undo as customers do |
 | Logging back in returns to the page you logged out from | After logging out on Settings, the next login opens Settings rather than the dashboard | Don't remember the page on an explicit logout, only when a session expires |
 | Signed-out page loads log one `401` in the browser console | On load the app asks to refresh the session; with no cookie the API answers `401`, which browsers log. Harmless, but looks like an error | A non-secret "has session" cookie to skip the call (needs a backend change) |
+| The pipeline board has no manual order within a stage | Cards are ordered by most recently updated; dragging changes a customer's stage, not their position in the column | A position column (fractional ranking) if hand-arranging deals is needed |
 | No dark mode or translations | Light theme only; text is English, though dates and numbers follow the browser's locale | Theme tokens are already in `src/index.css`; add a dark set and an i18n library |
 
 #### Testing
@@ -270,12 +277,11 @@ A living list, kept up to date as the project develops. Most limitations are del
 
 #### Next on the roadmap
 
-See the [Development Plan](#development-plan): notes; reminders (with the overdue and upcoming follow-up dashboard metrics) and a pipeline board; account management (profile, password and time zone changes); and deployment.
+See the [Development Plan](#development-plan): changing the sign-in email (with verification), and deployment.
 
 #### Product ideas
 
-* Drag-and-drop sales pipeline
-* Email reminders
+* Email and push notifications for reminders: a scheduled job that notifies users when a follow-up falls due
 * Calendar view
 * CSV import/export
 * Advanced analytics

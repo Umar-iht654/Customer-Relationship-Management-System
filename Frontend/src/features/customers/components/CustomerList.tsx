@@ -1,15 +1,17 @@
 import { Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import type { ReactNode } from 'react';
 import type { Customer } from '../../../api/types.ts';
 import { Avatar } from '../../../components/ui/Avatar.tsx';
-import { Button } from '../../../components/ui/Button.tsx';
+import { Button, IconButton } from '../../../components/ui/Button.tsx';
+import { EmptyValue } from '../../../components/ui/PropertyList.tsx';
+import { Table, TD, TH, THead, TR } from '../../../components/ui/Table.tsx';
 import { cn } from '../../../lib/cn.ts';
 import { formatDate } from '../../../lib/format.ts';
+import { CustomerLink } from '../CustomerLink.tsx';
 import { SOURCE_LABELS } from '../labels.ts';
 import { StatusBadge } from '../StatusBadge.tsx';
 import { StatusSelect } from '../StatusSelect.tsx';
-import { CustomerLink } from '../CustomerLink.tsx';
 import type { CustomerView } from '../useCustomerFilters.ts';
+import { stagger } from '../../../lib/motion.ts';
 
 export interface CustomerListProps {
   customers: Customer[];
@@ -30,7 +32,7 @@ function CustomerName({ customer, view }: { customer: Customer; view: CustomerVi
   return <CustomerLink id={customer.id}>{fullName(customer)}</CustomerLink>;
 }
 
-/** The customers as a table on wider screens and as cards on phones. */
+/** The customers as a table on wider screens and as a list on phones. */
 export function CustomerList(props: CustomerListProps) {
   return (
     <>
@@ -40,115 +42,117 @@ export function CustomerList(props: CustomerListProps) {
   );
 }
 
+// The first and last columns line up with the page gutter.
+const FIRST = 'pl-4 sm:pl-6';
+const LAST = 'pr-4 sm:pr-6';
+
 function CustomerTable({ customers, view, timeZone, ...actions }: CustomerListProps) {
   const isTrash = view === 'trash';
-  const th = 'px-4 py-3 text-left text-xs font-medium tracking-wide text-slate-500 uppercase';
   return (
-    <div className="hidden overflow-x-auto md:block">
-      <table className="w-full text-sm">
-        <thead className="bg-slate-50/70">
+    <div className="scrollbar-thin hidden overflow-x-auto md:block">
+      <Table>
+        <THead>
           <tr>
-            <th scope="col" className={cn(th, 'pl-5')}>
-              Customer
-            </th>
-            <th scope="col" className={th}>
-              Company
-            </th>
-            {!isTrash && (
-              <th scope="col" className={cn(th, 'hidden xl:table-cell')}>
-                Phone
-              </th>
-            )}
-            <th scope="col" className={th}>
-              Stage
-            </th>
-            {!isTrash && (
-              <th scope="col" className={cn(th, 'hidden lg:table-cell')}>
-                Source
-              </th>
-            )}
-            <th scope="col" className={cn(th, 'text-right')}>
-              {isTrash ? 'Deleted' : 'Added'}
-            </th>
-            <th scope="col" className={cn(th, 'pr-5')}>
+            <TH className={cn(FIRST, 'min-w-56')}>Customer</TH>
+            <TH>Email</TH>
+            <TH>Company</TH>
+            {!isTrash && <TH className="hidden xl:table-cell">Phone</TH>}
+            <TH>Stage</TH>
+            {!isTrash && <TH className="hidden lg:table-cell">Source</TH>}
+            <TH numeric>{isTrash ? 'Deleted' : 'Added'}</TH>
+            <TH className={cn(LAST, 'w-0')}>
               <span className="sr-only">Actions</span>
-            </th>
+            </TH>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {customers.map((customer) => (
-            <tr key={customer.id} className="hover:bg-slate-50/60">
-              <td className="py-3 pr-4 pl-5">
-                <div className="flex items-center gap-3">
+        </THead>
+        <tbody>
+          {customers.map((customer, index) => (
+            // New rows (another page, a filter, a customer just added) fade in, cascading.
+            <TR key={customer.id} style={stagger(index, 16)} className="animate-row-in">
+              <TD className={FIRST}>
+                <div className="flex items-center gap-2.5">
                   <Avatar name={fullName(customer)} size="sm" />
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-slate-900">
-                      <CustomerName customer={customer} view={view} />
-                    </p>
-                    <p className="truncate text-slate-500">{customer.email ?? 'No email'}</p>
-                  </div>
+                  <span className="truncate font-medium text-fg">
+                    <CustomerName customer={customer} view={view} />
+                  </span>
                 </div>
-              </td>
-              <td className="px-4 py-3 text-slate-600">{customer.company ?? '—'}</td>
+              </TD>
+              <TD className="max-w-64 truncate text-fg-muted">
+                {customer.email ?? <EmptyValue>—</EmptyValue>}
+              </TD>
+              <TD className="max-w-56">
+                {customer.company ? (
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Avatar name={customer.company} shape="square" size="xs" />
+                    <span className="truncate">{customer.company}</span>
+                  </span>
+                ) : (
+                  <EmptyValue>—</EmptyValue>
+                )}
+              </TD>
               {!isTrash && (
-                <td className="hidden px-4 py-3 text-slate-600 tabular-nums xl:table-cell">
-                  {customer.phone ?? '—'}
-                </td>
+                <TD className="hidden whitespace-nowrap text-fg-muted tabular-nums xl:table-cell">
+                  {customer.phone ?? <EmptyValue>—</EmptyValue>}
+                </TD>
               )}
-              <td className="px-4 py-3">
+              <TD>
                 {isTrash ? (
                   <StatusBadge status={customer.status} />
                 ) : (
                   <StatusSelect customer={customer} />
                 )}
-              </td>
+              </TD>
               {!isTrash && (
-                <td className="hidden px-4 py-3 text-slate-600 lg:table-cell">
+                <TD className="hidden whitespace-nowrap text-fg-muted lg:table-cell">
                   {SOURCE_LABELS[customer.source]}
-                </td>
+                </TD>
               )}
-              <td className="px-4 py-3 text-right whitespace-nowrap text-slate-500 tabular-nums">
+              <TD numeric className="whitespace-nowrap text-fg-muted">
                 {formatDate((isTrash && customer.deletedAt) || customer.createdAt, timeZone)}
-              </td>
-              <td className="py-3 pr-5 pl-2">
+              </TD>
+              <TD className={cn(LAST, 'pl-1')}>
                 <RowActions customer={customer} view={view} {...actions} />
-              </td>
-            </tr>
+              </TD>
+            </TR>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }
 
-/** The same rows as cards, for narrow screens. */
+/** The same rows as a list, for narrow screens. */
 function CustomerCards({ customers, view, timeZone, ...actions }: CustomerListProps) {
   const isTrash = view === 'trash';
   return (
-    <ul className="divide-y divide-slate-100 md:hidden">
-      {customers.map((customer) => (
-        <li key={customer.id} className="flex gap-3 px-4 py-4">
-          <Avatar name={fullName(customer)} size="sm" />
+    <ul className="divide-y divide-line md:hidden">
+      {customers.map((customer, index) => (
+        <li
+          key={customer.id}
+          style={stagger(index, 16)}
+          className="animate-row-in flex gap-3 px-4 py-3.5"
+        >
+          <Avatar name={fullName(customer)} size="md" />
           <div className="min-w-0 flex-1">
-            <p className="truncate font-medium text-slate-900">
+            <p className="truncate font-medium text-fg">
               <CustomerName customer={customer} view={view} />
             </p>
-            <p className="truncate text-sm text-slate-500">
+            <p className="truncate text-sm text-fg-muted">
               {[customer.company, customer.email].filter(Boolean).join(' · ') ||
                 'No contact details'}
             </p>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-0.5 text-xs text-fg-subtle">
               {isTrash
                 ? `Deleted ${formatDate(customer.deletedAt ?? customer.updatedAt, timeZone)}`
                 : `${SOURCE_LABELS[customer.source]} · Added ${formatDate(customer.createdAt, timeZone)}`}
             </p>
-            <div className="mt-3 flex items-center justify-between gap-3">
+            <div className="mt-2.5 flex items-center justify-between gap-3">
               {isTrash ? (
                 <StatusBadge status={customer.status} />
               ) : (
                 <StatusSelect customer={customer} />
               )}
-              <RowActions customer={customer} view={view} {...actions} />
+              <RowActions customer={customer} view={view} {...actions} alwaysVisible />
             </div>
           </div>
         </li>
@@ -164,14 +168,18 @@ function RowActions({
   onDelete,
   onRestore,
   restoringId,
-}: Omit<CustomerListProps, 'customers' | 'timeZone'> & { customer: Customer }) {
+  alwaysVisible,
+}: Omit<CustomerListProps, 'customers' | 'timeZone'> & {
+  customer: Customer;
+  alwaysVisible?: boolean;
+}) {
   const name = fullName(customer);
   if (view === 'trash') {
     const restoring = restoringId === customer.id;
     return (
       <div className="flex justify-end">
         <Button
-          size="sm"
+          size="xs"
           onClick={() => onRestore(customer)}
           disabled={restoring}
           aria-label={`Restore ${name}`}
@@ -183,40 +191,26 @@ function RowActions({
     );
   }
   return (
-    <div className="flex justify-end gap-1">
-      <IconButton label={`Edit ${name}`} onClick={() => onEdit(customer)}>
-        <Pencil aria-hidden className="size-4" />
-      </IconButton>
-      <IconButton label={`Move ${name} to the trash`} onClick={() => onDelete(customer)} danger>
-        <Trash2 aria-hidden className="size-4" />
-      </IconButton>
-    </div>
-  );
-}
-
-function IconButton({
-  label,
-  onClick,
-  danger,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  danger?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
+    <div
       className={cn(
-        'flex size-8 items-center justify-center rounded-lg text-slate-400 transition-colors',
-        danger ? 'hover:bg-red-50 hover:text-red-600' : 'hover:bg-slate-100 hover:text-slate-700',
+        'flex justify-end gap-0.5 transition-opacity',
+        // With a mouse, the actions appear on row hover (or keyboard focus) to keep the
+        // table quiet; on touch screens they're always shown.
+        !alwaysVisible &&
+          '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/row:opacity-100 [@media(hover:hover)]:group-hover/row:opacity-100',
       )}
     >
-      {children}
-    </button>
+      <IconButton size="sm" label={`Edit ${name}`} onClick={() => onEdit(customer)}>
+        <Pencil aria-hidden className="size-3.5" />
+      </IconButton>
+      <IconButton
+        size="sm"
+        tone="danger"
+        label={`Move ${name} to the trash`}
+        onClick={() => onDelete(customer)}
+      >
+        <Trash2 aria-hidden className="size-3.5" />
+      </IconButton>
+    </div>
   );
 }

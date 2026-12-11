@@ -6,6 +6,8 @@ import { contactHistoryPaths } from '../modules/contact-history/contactHistory.o
 import { customerPaths } from '../modules/customers/customer.openapi.js';
 import { dashboardPaths } from '../modules/dashboard/dashboard.openapi.js';
 import { healthPaths } from '../modules/health/health.openapi.js';
+import { notePaths } from '../modules/notes/note.openapi.js';
+import { reminderPaths } from '../modules/reminders/reminder.openapi.js';
 
 /**
  * The OpenAPI document is generated from the same Zod schemas that validate
@@ -30,6 +32,14 @@ export const openApiDocument = createDocument({
     { name: 'Auth', description: 'Registration, login and session management' },
     { name: 'Customers', description: 'Customer records, search and the trash' },
     { name: 'Contact history', description: 'Calls, emails, meetings and messages with customers' },
+    {
+      name: 'Notes',
+      description: 'Free-text notes kept on a customer, separate from contact history',
+    },
+    {
+      name: 'Reminders',
+      description: 'Follow-up reminders on customers: due dates and completion',
+    },
     { name: 'Dashboard', description: 'Statistics and recent activity' },
     { name: 'Health', description: 'Service status' },
   ],
@@ -42,6 +52,8 @@ export const openApiDocument = createDocument({
     ...authPaths,
     ...customerPaths,
     ...contactHistoryPaths,
+    ...notePaths,
+    ...reminderPaths,
     ...dashboardPaths,
     ...healthPaths,
   },

@@ -16,20 +16,21 @@ export function Pagination({ page, pageSize, total, totalPages, onPageChange }: 
   return (
     <nav
       aria-label="Pagination"
-      className="flex items-center justify-between gap-4 border-t border-slate-200/80 px-4 py-3 sm:px-5"
+      className="flex h-12 items-center justify-between gap-4 px-4 text-sm sm:px-6"
     >
-      <p className="text-sm text-slate-500">
-        Showing <span className="font-medium text-slate-700">{formatNumber(first)}</span>–
-        <span className="font-medium text-slate-700">{formatNumber(last)}</span> of{' '}
-        <span className="font-medium text-slate-700">{formatNumber(total)}</span>
+      <p className="text-fg-muted tabular-nums">
+        Showing <span className="font-medium text-fg">{formatNumber(first)}</span>–
+        <span className="font-medium text-fg">{formatNumber(last)}</span> of{' '}
+        <span className="font-medium text-fg">{formatNumber(total)}</span>
       </p>
       {totalPages > 1 && (
-        <div className="flex items-center gap-2">
-          <span className="hidden text-sm text-slate-500 sm:inline">
+        <div className="flex items-center gap-1.5">
+          <span className="mr-1.5 hidden text-fg-subtle tabular-nums sm:inline">
             Page {page} of {totalPages}
           </span>
           <Button
-            size="sm"
+            size="xs"
+            className="w-7 px-0"
             onClick={() => onPageChange(page - 1)}
             disabled={page <= 1}
             aria-label="Previous page"
@@ -37,7 +38,8 @@ export function Pagination({ page, pageSize, total, totalPages, onPageChange }: 
             <ChevronLeft aria-hidden className="size-4" />
           </Button>
           <Button
-            size="sm"
+            size="xs"
+            className="w-7 px-0"
             onClick={() => onPageChange(page + 1)}
             disabled={page >= totalPages}
             aria-label="Next page"

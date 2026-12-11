@@ -3,6 +3,7 @@ import type {
   AuthResult,
   ContactStats,
   Customer,
+  Note,
   CustomerStats,
   DashboardPeriodKey,
   PaginationMeta,
@@ -111,6 +112,22 @@ export function session(overrides: Partial<Session> = {}): Session {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
     ipAddress: '203.0.113.7',
     current: true,
+    ...overrides,
+  };
+}
+
+let noteCount = 0;
+
+/** A note, unedited unless `editedAt` is given. */
+export function note(overrides: Partial<Note> = {}): Note {
+  noteCount += 1;
+  return {
+    id: `00000000-0000-4000-a000-${String(noteCount).padStart(12, '0')}`,
+    customerId: '00000000-0000-4000-8000-000000000001',
+    content: 'A note',
+    createdAt: '2026-01-05T09:00:00.000Z',
+    updatedAt: '2026-01-05T09:00:00.000Z',
+    editedAt: null,
     ...overrides,
   };
 }

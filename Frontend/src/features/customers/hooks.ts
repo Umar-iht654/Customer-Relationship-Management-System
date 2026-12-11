@@ -13,6 +13,8 @@ import type {
   UpdateCustomerRequest,
 } from '../../api/types.ts';
 import { dashboardKeys } from '../dashboard/api.ts';
+import { noteKeys } from '../notes/api.ts';
+import { reminderKeys } from '../reminders/api.ts';
 import {
   createCustomer,
   customerKeys,
@@ -54,7 +56,8 @@ export function useCustomer(id: string) {
 
 /**
  * After any change to a customer: refetch every customer query (lists, trash, profiles,
- * email lookups) and every dashboard statistic, so all views agree.
+ * email lookups), every dashboard statistic, and notes and reminders (a customer moved to
+ * or restored from the trash takes its notes and reminders with it), so all views agree.
  * `except` skips one customer's profile: one just moved to the trash, whose page is being
  * left, would otherwise be refetched only to find it gone.
  */
@@ -66,6 +69,8 @@ export function invalidateCustomerData(queryClient: QueryClient, except?: { id: 
       predicate: (query) => JSON.stringify(query.queryKey) !== skipped,
     }),
     queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+    queryClient.invalidateQueries({ queryKey: noteKeys.all }),
+    queryClient.invalidateQueries({ queryKey: reminderKeys.all }),
   ]);
 }
 

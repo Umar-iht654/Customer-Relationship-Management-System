@@ -1,11 +1,11 @@
-import { Plus, SearchX, Trash2, Users } from 'lucide-react';
+import { Plus, SearchX, SquareKanban, Trash2, Users } from 'lucide-react';
+import { Link } from 'react-router';
 import { useState } from 'react';
 import type { Customer } from '../../api/types.ts';
 import { ErrorState } from '../../components/feedback/ErrorState.tsx';
 import { Button } from '../../components/ui/Button.tsx';
-import { Card } from '../../components/ui/Card.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
-import { PageHeader } from '../../components/ui/PageHeader.tsx';
+import { PageHeader } from '../../components/layout/Page.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { Skeleton } from '../../components/ui/Skeleton.tsx';
 import { cn } from '../../lib/cn.ts';
@@ -42,36 +42,54 @@ export function CustomersPage() {
   const isTrash = filters.view === 'trash';
   const openCreate = () => setDialog({ type: 'create' });
 
+  const addButton = (
+    <Button size="sm" variant="primary" onClick={openCreate}>
+      <Plus aria-hidden className="size-3.5" />
+      Add customer
+    </Button>
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="flex min-h-[calc(100vh-3.25rem)] flex-col lg:min-h-screen">
       <PageHeader
         title="Customers"
+        icon={<Users aria-hidden />}
         description={describe(customers.data?.meta.total, isTrash, isFiltered)}
         actions={
-          <>
-            <SegmentedControl
-              label="View"
-              value={filters.view}
-              options={VIEWS}
-              onChange={(view) => update({ view })}
-            />
-            {!isTrash && (
-              <Button variant="primary" onClick={openCreate}>
-                <Plus aria-hidden className="size-4" />
-                Add customer
-              </Button>
-            )}
-          </>
+          !isTrash && (
+            <>
+              <Link
+                to="/pipeline"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+              >
+                <SquareKanban aria-hidden className="size-3.5" />
+                Board view
+              </Link>
+              {addButton}
+            </>
+          )
         }
       />
 
-      <Card>
-        <CustomerToolbar filters={filters} onChange={update} />
+      <CustomerToolbar
+        filters={filters}
+        onChange={update}
+        leading={
+          <SegmentedControl
+            label="View"
+            value={filters.view}
+            options={VIEWS}
+            onChange={(view) => update({ view })}
+            className="shrink-0 self-start sm:self-auto"
+          />
+        }
+      />
 
+      <div className="flex flex-1 flex-col">
         {customers.isPending ? (
           <TableSkeleton />
         ) : customers.isError ? (
-          <div className="p-5">
+          <div className="p-4 sm:p-6">
             <ErrorState
               error={customers.error}
               title="Couldn't load customers"
@@ -101,17 +119,15 @@ export function CustomersPage() {
               icon={Users}
               title="No customers yet"
               description="Add your first customer to start tracking your pipeline."
-              action={
-                <Button variant="primary" onClick={openCreate}>
-                  <Plus aria-hidden className="size-4" />
-                  Add customer
-                </Button>
-              }
+              action={addButton}
             />
           )
         ) : (
           <div
-            className={cn('transition-opacity', customers.isPlaceholderData && 'opacity-60')}
+            className={cn(
+              'flex flex-1 flex-col justify-between transition-opacity',
+              customers.isPlaceholderData && 'opacity-60',
+            )}
             aria-busy={customers.isFetching}
           >
             <CustomerList
@@ -123,16 +139,18 @@ export function CustomersPage() {
               onRestore={restore}
               restoringId={restoringId}
             />
-            <Pagination
-              page={customers.data.meta.page}
-              pageSize={customers.data.meta.pageSize}
-              total={customers.data.meta.total}
-              totalPages={customers.data.meta.totalPages}
-              onPageChange={(page) => update({ page })}
-            />
+            <div className="sticky bottom-0 border-t border-line bg-surface/90 backdrop-blur-md">
+              <Pagination
+                page={customers.data.meta.page}
+                pageSize={customers.data.meta.pageSize}
+                total={customers.data.meta.total}
+                totalPages={customers.data.meta.totalPages}
+                onPageChange={(page) => update({ page })}
+              />
+            </div>
           </div>
         )}
-      </Card>
+      </div>
 
       {dialog?.type === 'create' && <CustomerFormDialog onClose={closeDialog} />}
       {dialog?.type === 'edit' && (
@@ -155,15 +173,13 @@ function describe(total: number | undefined, isTrash: boolean, isFiltered: boole
 
 function TableSkeleton() {
   return (
-    <div role="status" aria-label="Loading customers" className="divide-y divide-slate-100">
-      {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="flex items-center gap-3 px-5 py-4">
-          <Skeleton className="size-8 rounded-full" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-3.5 w-40" />
-            <Skeleton className="h-3 w-56" />
-          </div>
-          <Skeleton className="hidden h-5 w-20 rounded-full sm:block" />
+    <div role="status" aria-label="Loading customers" className="divide-y divide-line">
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className="flex h-11 items-center gap-3 px-4 sm:px-6">
+          <Skeleton className="size-6 rounded-full" />
+          <Skeleton className="h-3.5 w-40" />
+          <Skeleton className="ml-auto hidden h-3.5 w-48 md:block" />
+          <Skeleton className="hidden h-5 w-20 sm:block" />
         </div>
       ))}
     </div>

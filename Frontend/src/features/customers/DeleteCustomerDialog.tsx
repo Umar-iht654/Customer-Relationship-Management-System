@@ -63,12 +63,12 @@ export function DeleteCustomerDialog({
       {remove.isError ? (
         <p
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger"
         >
           {getErrorMessage(remove.error)}
         </p>
       ) : (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-fg-muted">
           {[customer.company, customer.email].filter(Boolean).join(' · ') || 'No contact details'}
         </p>
       )}

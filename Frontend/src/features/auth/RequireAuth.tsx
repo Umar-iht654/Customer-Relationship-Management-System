@@ -11,7 +11,7 @@ export function RequireAuth() {
   if (session.isPending) return <LoadingState label="Checking your session…" fullPage />;
   if (session.isError) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-canvas p-6">
+      <main className="flex min-h-screen items-center justify-center bg-surface-subtle p-6">
         <div className="w-full max-w-lg">
           <ErrorState
             error={session.error}

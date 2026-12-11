@@ -36,6 +36,18 @@ With the backend's demo seed (`npm run db:seed` in Backend/) you can log in as
 | `npm run check`           | Type-check, lint, format check and tests: run before pushing        |
 | `npm run lint` / `format` | ESLint / Prettier (`lint:fix`, `format` fix issues)                 |
 
+### Changing dependencies
+
+CI installs with `npm ci`, which refuses a lockfile that doesn't match `package.json` exactly.
+After adding, removing or upgrading a package, run **`npm ci --dry-run`** before pushing; it should
+print `up to date`.
+
+On Windows, npm 11 can write a lockfile its own `npm ci` rejects: it drops entries for the packages
+bundled inside Tailwind's WebAssembly fallback (`@tailwindcss/oxide-wasm32-wasi`, e.g. `@emnapi/core`),
+and CI fails with `Missing: @emnapi/... from lock file`. Running `npm install` again doesn't help.
+Instead, start from the last lockfile CI accepted (`git checkout <commit> -- package-lock.json`) and
+add only the new packages' entries, or regenerate the lockfile on Linux (e.g. WSL or a container).
+
 ## Project structure
 
 ```
@@ -51,15 +63,17 @@ src/
     errors.ts            ApiError (status, code, message, details, requestId)
     types.ts             Readable aliases for the generated types (User, Customer, ...)
     schema.gen.ts        Generated from the OpenAPI document: don't edit
-  features/<feature>/    One folder per feature (auth, customers, contact-history, dashboard,
-                         settings, landing):
+  features/<feature>/    One folder per feature (auth, customers, contact-history, notes,
+                         reminders, pipeline, dashboard, settings, landing):
     api.ts               Query keys and API calls
     hooks.ts             TanStack Query hooks used by components
     *Page.tsx            Route components; components/ for feature-only pieces
   components/
-    layout/              App shell: sidebar, mobile drawer, navigation items (navigation.ts)
-    ui/                  Design-system primitives: Button, Card, fields (FormField), Dialog,
-                         useModal, Avatar, EmptyState...
+    layout/              App shell: sidebar, mobile drawer, command palette (⌘K), page
+                         header/body (Page.tsx), navigation items (navigation.ts)
+    ui/                  Design-system primitives: Button/IconButton, Card, Badge, Avatar,
+                         fields (FormField), Table, PropertyList, Menu, Dialog, Tooltip, Kbd,
+                         SegmentedControl, EmptyState, Skeleton, useModal
     feedback/            Loading and error states, toast notifications (useToast)
   pages/                 App-level pages that belong to no feature (404, route errors)
   lib/                   Formatting, time zones (timezone.ts), URL state (useSearchParamsState),
@@ -174,17 +188,61 @@ following day, because the API's `to` is exclusive.
 
 ## UI
 
-- **Tokens:** Tailwind CSS v4, with a few tokens in `src/index.css` (`canvas` page background,
-  `chart` series colour). The font is Inter, self-hosted.
-- **Colours:** slate neutrals, with blue and violet accents: blue for primary actions and data,
-  the blue→violet gradient for brand and active states.
-- **Layout:** from the `lg` breakpoint, the sidebar is fixed and collapses to icons; the choice
-  is remembered in localStorage. Below `lg`, a top bar opens the same navigation in a drawer
-  (focus-trapped; closes on Escape, backdrop click or navigation).
+### Design system
+
+Everything visual is a named token in `src/index.css` (Tailwind CSS v4 `@theme`), used through
+the utilities Tailwind generates from it. Components never use raw palette colours (`slate-*`,
+`blue-*`) for chrome, so the look can be retuned in one place.
+
+| Token group | Utilities                                           | Use                                           |
+| ----------- | --------------------------------------------------- | --------------------------------------------- |
+| Surfaces    | `bg-surface`, `-subtle`, `-muted`, `-emphasis`      | Page, panels/sidebar, hover/chips, pressed    |
+| Lines       | `border-line`, `border-line-strong`                 | Hairlines and dividers; control borders       |
+| Text        | `text-fg`, `-muted`, `-subtle`, `-faint`            | Body, secondary, captions, placeholders/empty |
+| Ink         | `bg-ink`                                            | The primary action (near-black buttons)       |
+| Accent      | `accent`, `accent-fg`, `accent-soft`, `accent-line` | Links, focus, selection, data only            |
+| Feedback    | `success`, `warning`, `danger` (+ `-soft`)          | States and deltas, always with text/icons     |
+| Data        | `chart`, `chart-grid`, `chart-axis`                 | Chart series and chrome                       |
+| Elevation   | `shadow-xs`, `shadow-panel`, `shadow-popover`       | Controls, panels, menus/dialogs               |
+
+- **Type:** Inter, self-hosted. The scale is compact: `text-sm` is 13px (the body size),
+  `text-xs` 12px, `text-2xs` 11px for section labels.
+- **Stage colours** live with the stage labels (`features/customers/labels.ts`: `STATUS_STYLES`
+  for badges, `STATUS_DOT` for dots and bars), so a stage looks the same everywhere.
+- **Primitives** (`components/ui`): build pages from these rather than styling from scratch.
+  `Card`/`CardHeader` for panels, `Table`/`TH`/`TD` for record tables, `PropertyList` for a
+  record's attributes, `Badge`, `Avatar` (circle for people, square for organisations, tinted
+  per name), `Button`/`IconButton`, `Menu` (accessible menu button), `Tooltip`, `Kbd`,
+  `SegmentedControl`, `EmptyState`, `Skeleton`, and the form fields (`compact` for toolbars).
+
+### Brand
+
+- **Name:** KithbookCRM ("kith": the people you know; "book": your contact book). In UI
+  copy, write it as one word; the wordmark sets "Kithbook" in full weight and "CRM" quieter.
+- **Mark:** a book spine with two pages fanning open, forming a K; the two pages (white and
+  periwinkle) also read as two people side by side. Use `BrandGlyph` / `BrandMark` /
+  `Wordmark` from `components/layout/BrandMark.tsx` in the app.
+- **Files:** `public/favicon.svg` (the mark on its ink tile), `public/apple-touch-icon.png`,
+  and `public/brand/`: `kithbook-mark.svg` (tile), `kithbook-glyph.svg` (no tile, for light
+  backgrounds), `kithbook-logo.svg` (mark + wordmark; outline the text before print use).
+- **Colour:** `brand` (#7d97ff) is for the logo and brand moments only; UI state uses
+  `accent`. Keep clear space around the mark of at least a quarter of its width.
+
+### Layout and navigation
+
+- **Shell:** a light sidebar (workspace/account menu, search, Dashboard and Customers, the
+  pipeline stages as saved views with live counts, Trash, Settings). From `lg` it's sticky and
+  collapses to icons (remembered in localStorage); below `lg`, a top bar opens it in a drawer.
+- **Pages** use `PageHeader` (sticky top bar: breadcrumbs, title, summary, actions) and
+  `PageBody` from `components/layout/Page.tsx`. Content runs full width: record tables are
+  edge-to-edge, the dashboard adds a right-hand rail on `2xl`, and record pages put attributes
+  in a side panel beside the timeline.
+- **Command palette:** ⌘K / Ctrl+K (or Search in the sidebar) jumps to any page or stage, adds a
+  customer, or searches customers by name, company, email or phone.
 - **Adding a section:** add a route in `routes.tsx` and an entry in
-  `components/layout/navigation.ts`.
+  `components/layout/navigation.ts` (the sidebar and the command palette both read it).
 - **Only what's implemented:** don't add buttons or menu items for features that don't exist
-  yet. Settings shows the account read-only because the API has no endpoint to edit it.
+  yet. Settings shows the email but can't change it, because the API doesn't offer that.
 
 ### Forms
 
@@ -215,13 +273,117 @@ cursor (`useInfiniteQuery`, "Load older interactions"), grouped by day.
 - **Deleting is permanent.** The API has no restore for interactions, so the confirmation says
   so and no Undo is offered (unlike customers, which go to the trash).
 
+### Notes
+
+A customer's notes (`features/notes`) sit in the profile's side panel, under Details: standing
+information about the customer, kept apart from the timeline of interactions.
+
+- **Data:** `useNotes` is an infinite query (10 per page, newest first, "Show older notes").
+  Creating, editing or deleting a note invalidates only that customer's list
+  (`noteKeys.list(customerId)`): notes don't feed the dashboard or the customer record.
+  `invalidateCustomerData` also refreshes notes, so restoring a customer brings its notes back.
+- **Editing:** `NoteEditor` is one multiline box for adding and editing. Enter adds a line,
+  Ctrl/⌘+Enter saves, Escape cancels an edit. `noteForm.ts` mirrors the API's rules (trimmed,
+  1–10,000 characters, line breaks kept) and shows a counter near the limit. If saving fails the
+  text is kept. Saving an unchanged note just closes the box, so it isn't marked edited.
+- **Dates:** each note shows when it was created (date and time in the account time zone) and,
+  once changed, "Edited …" with the exact time on hover. Long notes start collapsed with
+  "Show more".
+- **Deleting** asks first and can't be undone (the API has no restore for notes).
+
+### Reminders
+
+Follow-up reminders (`features/reminders`) have their own page (`/reminders`) and a panel on each
+customer's profile, between Details and Notes.
+
+- **Reminders page:** a full-width list with tabs for All open, Overdue, Today, Upcoming and
+  Completed, each with its count; the tab is kept in the URL (`?view=overdue`). "All open" groups
+  the reminders under Overdue / Due today / Upcoming headings. Each row has a round checkbox to
+  complete it, the title, the customer (linked) and when it's due, coloured by urgency.
+- **Profile panel:** the customer's open reminders, soonest first, and their completed ones behind a
+  "Completed (n)" toggle. "Add reminder" there doesn't ask who it's for.
+- **Navigation:** Reminders in the sidebar shows how many are due (overdue + today), red when
+  something is overdue; the command palette has "Add reminder" and "Go to Reminders".
+- **Adding and editing:** `ReminderFormDialog` asks what to follow up on, for whom (a searchable
+  `CustomerPicker` combobox, unless the customer is known) and when: a date and time in the account
+  time zone, with quick picks (Tomorrow, Next Monday, In a week, all at 9am). `reminderForm.ts`
+  mirrors the API's rules and sends only changed fields on edit.
+- **Time:** `reminderTime.ts` decides a reminder's status exactly as the API's views do (in the
+  account time zone) and writes due dates as "Today, 4:00 PM", "Tomorrow, 9:00 AM" or
+  "Mon, 22 Jun, 9:00 AM". Lists and counts refetch every few minutes, and `useNow` re-renders the
+  labels each minute, so a reminder moves from "today" to "overdue" without a reload.
+- **Data:** every reminder change invalidates `reminderKeys.all` (lists, counts, the profile panel,
+  the sidebar badge); moving a customer to or from the trash does too. Completing shows a
+  notification with **Undo**; deleting asks first and can't be undone.
+
+### Pipeline board
+
+`/pipeline` (`features/pipeline`) shows the sales pipeline as a Kanban board: a column per
+stage, in pipeline order, and a card per customer. It's also linked from the Customers page
+("Board view") and back ("Table view").
+
+- **Moving a card** changes the customer's stage through the existing API
+  (`PATCH /customers/:id { status }`); there's no board-specific endpoint. Drag it with a mouse or
+  finger (it starts after 6px of movement, so a click still opens the profile or the menu), from
+  the keyboard (focus the card's grip, Space to pick up, ←/→ to change column, Space to drop,
+  Escape to cancel), or choose a stage from the card's ⋯ menu.
+- **Drag and drop** uses `@dnd-kit/core`. `dnd.ts` has a keyboard coordinate getter that jumps a
+  card a whole column at a time (the default nudges 25px), and screen-reader announcements
+  ("Picked up Grace Hopper, in New lead", "… moved to Won").
+- **Data:** each column is its own infinite query (`useColumn`, 25 cards per page, most recently
+  updated first, "Load more"); the count is the API's `meta.total`. Columns are cached under
+  `customers/board` (so `invalidateCustomerData` refreshes them) but apart from
+  `customers/list`, whose updaters expect single pages.
+- **Optimistic moves:** `useMoveCustomer` moves the card between the cached columns at once
+  (`boardCache.ts`, with counts kept in step), shows a notification with **Undo**, puts the card
+  back and explains if the API refuses, and refreshes every customer view and statistic after.
+- **Filters:** search and source narrow every column and are kept in the URL
+  (`/pipeline?q=…&source=WEBSITE`). Columns can be collapsed to a strip (still a drop target);
+  which are collapsed is remembered in localStorage.
+- **Layout:** columns share the width on large screens and scroll sideways when they don't fit
+  (snapping column by column on phones). The board and its columns are `relative`, so visually
+  hidden text inside them can't widen the page while it scrolls.
+
+### Settings
+
+- **Profile:** name, business name and time zone are edited in one form (`ProfileForm`); the email
+  is shown but fixed. The time zone list is every IANA zone the browser knows, grouped by region
+  with its current offset ("London (GMT+1)"), plus a "Use this device's" shortcut. Saving sends only
+  what changed (`PATCH /auth/me`) and puts the returned user straight into the session cache, so the
+  new names show everywhere at once; a new time zone also refetches the dashboard and reminders,
+  whose day boundaries depend on it.
+- **Password:** current, new and confirm (`PasswordForm`), checked with the sign-up policy before
+  sending (`POST /auth/password`). A wrong current password comes back as a field error, not a 401,
+  so it never signs the user out. Afterwards the notification says how many other devices were
+  signed out, and the sessions list reloads.
+- **API field errors** are mapped onto fields with `fieldErrorsFromApi` (`api/errors.ts`), which
+  understands the API's paths (`body.currentPassword` → `currentPassword`). The customer and sign-up
+  forms use it too.
+
+### Dashboard analytics
+
+Besides the overview, performance and pipeline sections, the dashboard shows everything else the
+statistics endpoints return: **interactions by type** and the **most contacted** customers (both for
+the selected period, from `GET /dashboard/contact-history`), and a **reminders summary** (counts per
+view, each linking to it, and the next few to do, from `/reminders/counts` and `/reminders`).
+
 ### Dialogs and notifications
 
 - **`Dialog`:** a modal. Render it conditionally; it traps focus, closes on Escape, and returns
   focus to where it was. Use `role="alertdialog"` for confirmations, with focus on the safe
-  choice (Cancel). The mobile navigation drawer uses the same `useModal` behaviour.
+  choice (Cancel). The mobile navigation drawer and the command palette use the same `useModal`
+  behaviour.
+- **Stacked modals:** `useModal` keeps a stack of open modals and only the topmost handles
+  Escape and Tab. Opening the command palette over a half-filled form, then pressing Escape,
+  closes just the palette; the form and what was typed stay.
 - **`useToast()`:** short-lived notifications (bottom right), with an optional action such as
-  "Undo". Errors are announced as alerts, everything else politely.
+  "Undo". Errors are announced as alerts, everything else politely. **Alt+N** moves focus to the
+  newest notification (its action, else its close button), so "Undo" is reachable from the
+  keyboard; a focused or hovered notification doesn't time out.
+- **`Menu`:** the panel is portalled to `<body>` and positioned (`position: fixed`) from its
+  trigger, so scrolling or transformed containers (a board column, an animated card) can't clip
+  it. It opens upwards when there's no room below, stays on screen, and closes if the page
+  scrolls under it.
 - **The trash:** moving a customer to the trash is a soft delete, so the confirmation says it can
   be undone, and the notification offers an immediate Undo. Restoring happens from the Trash view
   (`/customers?view=trash`).
@@ -230,8 +392,8 @@ cursor (`useInfiniteQuery`, "Load older interactions"), grouped by day.
 
 Charts follow a few rules so they stay honest and accessible:
 
-- **One series per chart, in blue.** No dual axes. Violet is never used as a data colour: blue
-  and violet are indistinguishable for many colour-blind readers.
+- **One series per chart, in the `chart` colour.** No dual axes. Category colours (pipeline
+  stages) only ever echo a printed label, never carry meaning alone.
 - **Straight line segments.** Trend lines connect points directly, because the values are
   whole-number counts per day, week or month.
 - **Every value is readable without hovering.** Each trend chart has a "Show table" view, and

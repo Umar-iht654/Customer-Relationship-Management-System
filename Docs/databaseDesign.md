@@ -56,7 +56,7 @@ One login on one device (see [decision 6](#6-sessions-and-refresh-tokens)).
 | `expiresAt`     | timestamptz              | Absolute end of the session (login + 30 days), however often refreshed |
 | `lastUsedAt`    | timestamptz              | Updated on every refresh                                               |
 | `revokedAt`     | timestamptz?             | Set when the session is ended early                                    |
-| `revokedReason` | SessionRevocationReason? | `LOGOUT`, `LOGOUT_ALL`, `REVOKED_BY_USER`, `REFRESH_TOKEN_REUSE`       |
+| `revokedReason` | SessionRevocationReason? | `LOGOUT`, `LOGOUT_ALL`, `REVOKED_BY_USER`, `REFRESH_TOKEN_REUSE`, `PASSWORD_CHANGED` |
 | `userAgent`     | varchar(512)?            | For the "active sessions" list                                         |
 | `ipAddress`     | varchar(45)?             | IPv4 or IPv6                                                           |
 | `createdAt`     | timestamptz              | Login time                                                             |
@@ -123,6 +123,12 @@ Stores notes linked to customers.
 | `createdAt`  | timestamptz  |                                                       |
 | `updatedAt`  | timestamptz  |                                                       |
 | `deletedAt`  | timestamptz? | Soft delete                                           |
+
+Whether a note has been edited is derived, with no extra column: the API reports `editedAt =
+updatedAt` when `updatedAt > createdAt`. For that to be exact, a new note's `createdAt` and
+`updatedAt` are written from the same timestamp (otherwise the database default and Prisma's
+`@updatedAt` can differ by a few milliseconds), an unchanged save skips the write, and a soft
+delete only sets `deletedAt`.
 
 ### Reminder
 
@@ -329,7 +335,7 @@ Postgres does not index foreign keys automatically. Each index below exists for 
 | `ContactHistory(customerId, contactDate)`                                      | A customer's timeline; also covers the composite FK       |
 | `ContactHistory(userId, contactDate)`                                          | Activity feed, date filters, dashboard "recent activity"  |
 | `Note(customerId, createdAt)`, `Note(userId)`                                  | A customer's notes; user cascade                          |
-| `Reminder(userId, completed, dueDate)`                                         | Overdue / upcoming follow-ups on the dashboard            |
+| `Reminder(userId, completed, dueDate)`                                         | Overdue / today / upcoming views and counts               |
 | `Reminder(customerId, dueDate)`                                                | A customer's reminders; also covers the composite FK      |
 
 ## Migrations

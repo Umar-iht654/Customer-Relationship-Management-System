@@ -4,7 +4,12 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { logger } from '../../lib/logger.js';
 import { hashPassword, passwordNeedsRehash, verifyPassword } from '../../lib/password.js';
 import { type PublicUser, userRepository } from '../users/user.repository.js';
-import type { LoginInput, RegisterInput } from './auth.schemas.js';
+import type {
+  ChangePasswordInput,
+  LoginInput,
+  RegisterInput,
+  UpdateProfileInput,
+} from './auth.schemas.js';
 import { sessionRepository } from './session.repository.js';
 import { generateRefreshToken, hashRefreshToken, signAccessToken } from './tokens.js';
 
@@ -192,6 +197,44 @@ export const authService = {
     const user = await userRepository.findById(userId);
     if (!user) throw sessionEnded();
     return user;
+  },
+
+  /** Changes the user's name, business name and/or time zone. */
+  async updateProfile(userId: string, input: UpdateProfileInput): Promise<PublicUser> {
+    const changes = Object.fromEntries(
+      Object.entries(input).filter(([, value]) => value !== undefined),
+    ) as { name?: string; businessName?: string; timezone?: string };
+    return userRepository.updateProfile(userId, changes);
+  },
+
+  /**
+   * Changes the password, after checking the current one. Every other session is signed out
+   * (a changed password often means the old one was exposed); the session making the change
+   * stays signed in. Returns how many sessions were signed out.
+   */
+  async changePassword(
+    userId: string,
+    currentSessionId: string,
+    input: ChangePasswordInput,
+  ): Promise<{ otherSessionsSignedOut: number }> {
+    const hash = await userRepository.findPasswordHash(userId);
+    if (!hash) throw sessionEnded();
+    if (!(await verifyPassword(hash, input.currentPassword))) {
+      // A field error (400), not 401: a 401 would read as "your session expired".
+      throw AppError.validation(
+        [{ path: 'body.currentPassword', message: 'is incorrect' }],
+        'Your current password is incorrect',
+      );
+    }
+
+    const otherSessionsSignedOut = await userRepository.replacePasswordAndRevokeOtherSessions(
+      userId,
+      await hashPassword(input.newPassword),
+      currentSessionId,
+      new Date(),
+    );
+    logger.info({ userId, otherSessionsSignedOut }, 'Password changed');
+    return { otherSessionsSignedOut };
   },
 
   async listSessions(userId: string, currentSessionId: string) {

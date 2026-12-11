@@ -53,6 +53,31 @@ export function isApiError(error: unknown, code?: string): error is ApiError {
   return error instanceof ApiError && (code === undefined || error.code === code);
 }
 
+/**
+ * The API's validation errors for a form's fields, as `{ field: message }`.
+ *
+ * The API reports where each problem is as a dotted path starting with the request part,
+ * e.g. `body.email` or `body.address.city`; the field is the rest (`email`). Bare paths
+ * (`email`) are accepted too. Only the first message per field is kept, capitalised for
+ * display; problems with fields the form doesn't have are left out.
+ */
+export function fieldErrorsFromApi<F extends string>(
+  error: unknown,
+  fields: readonly F[],
+): Partial<Record<F, string>> {
+  if (!(error instanceof ApiError) || error.code !== 'VALIDATION_ERROR' || !error.details) {
+    return {};
+  }
+  const errors: Partial<Record<F, string>> = {};
+  for (const { path, message } of error.details) {
+    const field = path.replace(/^(body|query|params)\./, '');
+    if ((fields as readonly string[]).includes(field)) {
+      errors[field as F] ??= message.charAt(0).toUpperCase() + message.slice(1);
+    }
+  }
+  return errors;
+}
+
 /** A message for any thrown value, for displaying errors in the UI. */
 export function getErrorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;

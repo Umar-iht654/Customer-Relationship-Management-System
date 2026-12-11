@@ -53,6 +53,19 @@ export const routes: RouteObject[] = [
                 }),
               },
               {
+                path: '/pipeline',
+                lazy: async () => ({
+                  Component: (await import('../features/pipeline/PipelinePage.tsx')).PipelinePage,
+                }),
+              },
+              {
+                path: '/reminders',
+                lazy: async () => ({
+                  Component: (await import('../features/reminders/RemindersPage.tsx'))
+                    .RemindersPage,
+                }),
+              },
+              {
                 path: '/settings',
                 lazy: async () => ({
                   Component: (await import('../features/settings/SettingsPage.tsx')).SettingsPage,

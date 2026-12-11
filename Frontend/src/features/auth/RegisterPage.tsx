@@ -137,13 +137,13 @@ export function RegisterPage() {
             <Link
               to="/login"
               state={{ from, email: values.email.trim() || undefined }}
-              className="font-medium text-blue-600 hover:text-blue-500"
+              className="font-medium text-accent-fg hover:text-accent-hover"
             >
               Log in
             </Link>
           </p>
           <p>
-            <Link to="/" className="font-medium text-slate-500 hover:text-slate-700">
+            <Link to="/" className="font-medium text-fg-muted hover:text-fg">
               Back to home
             </Link>
           </p>
@@ -185,7 +185,7 @@ export function RegisterPage() {
               <Link
                 to="/login"
                 state={{ from, email: takenEmail }}
-                className="font-medium text-blue-600 hover:text-blue-500"
+                className="font-medium text-accent-fg hover:text-accent-hover"
               >
                 Log in with this email instead
               </Link>
@@ -224,11 +224,11 @@ export function RegisterPage() {
         </FormField>
 
         {timeZone && (
-          <p className="flex items-start gap-2 text-sm text-slate-500">
+          <p className="flex items-start gap-2 text-sm text-fg-muted">
             <Globe aria-hidden className="mt-0.5 size-4 shrink-0" />
             <span>
               Dates and dashboards will use your time zone,{' '}
-              <strong className="font-medium text-slate-700">{timeZone}</strong>.
+              <strong className="font-medium text-fg">{timeZone}</strong>.
             </span>
           </p>
         )}
@@ -236,7 +236,7 @@ export function RegisterPage() {
         {formError && (
           <p
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger"
           >
             {formError}
           </p>

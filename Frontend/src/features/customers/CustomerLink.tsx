@@ -20,7 +20,7 @@ export function CustomerLink({
     <Link
       to={`/customers/${id}`}
       state={{ from: location }}
-      className={cn('hover:text-blue-600 hover:underline hover:underline-offset-2', className)}
+      className={cn('hover:text-accent-fg hover:underline hover:underline-offset-2', className)}
     >
       {children}
     </Link>

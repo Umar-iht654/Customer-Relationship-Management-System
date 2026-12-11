@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40">
+  <!-- Mark: a book spine with two pages fanning open, forming a K. -->
+  <g transform="translate(4 4)">
+    <rect width="32" height="32" rx="8" fill="#1c1c19"/>
+    <rect x="8.5" y="7.5" width="3.6" height="17" rx="1.8" fill="#fff"/>
+    <path d="M13.4 15.6C13.4 11 16.9 7.5 21.5 7.5H23.6V8.6C23.6 12.5 20.4 15.6 16.5 15.6Z" fill="#fff"/>
+    <path d="M13.4 16.4H16.5C20.4 16.4 23.6 19.5 23.6 23.4V24.5H21.5C16.9 24.5 13.4 21 13.4 16.4Z" fill="#7d97ff"/>
+  </g>
+  <!-- Wordmark: Inter. Outline the text in a design tool before sending this to print. -->
+  <text x="46" y="27.5" font-family="Inter, 'Inter Variable', system-ui, sans-serif" font-size="21" letter-spacing="-0.4" fill="#1c1c19"><tspan font-weight="600">Kithbook</tspan><tspan font-weight="500" fill="#8f8f88">CRM</tspan></text>
+</svg>

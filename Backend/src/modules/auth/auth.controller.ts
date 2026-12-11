@@ -3,7 +3,13 @@ import { AppError } from '../../errors/AppError.js';
 import { created, noContent, ok } from '../../http/respond.js';
 import { handler } from '../../http/validation.js';
 import { requireAuth } from '../../middleware/authenticate.js';
-import { loginBodySchema, registerBodySchema, sessionIdParamsSchema } from './auth.schemas.js';
+import {
+  changePasswordBodySchema,
+  loginBodySchema,
+  registerBodySchema,
+  sessionIdParamsSchema,
+  updateProfileBodySchema,
+} from './auth.schemas.js';
 import { type AuthResult, authService, type ClientContext } from './auth.service.js';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './cookies.js';
 
@@ -60,6 +66,29 @@ export const logoutAll = handler({}, async (_input, req, res) => {
 export const me = handler({}, async (_input, req, res) => {
   ok(res, await authService.getCurrentUser(requireAuth(req).userId));
 });
+
+export const updateProfile = handler(
+  { body: updateProfileBodySchema },
+  async ({ body }, req, res) => {
+    ok(res, await authService.updateProfile(requireAuth(req).userId, body));
+  },
+);
+
+export const changePassword = handler(
+  { body: changePasswordBodySchema },
+  async ({ body }, req, res) => {
+    const { userId, sessionId } = requireAuth(req);
+    try {
+      ok(res, await authService.changePassword(userId, sessionId, body));
+    } catch (err) {
+      // Tells the rate limiter this was a wrong guess at the current password.
+      if (err instanceof AppError && err.details?.some((d) => d.path === 'body.currentPassword')) {
+        res.locals.wrongCurrentPassword = true;
+      }
+      throw err;
+    }
+  },
+);
 
 export const listSessions = handler({}, async (_input, req, res) => {
   const { userId, sessionId } = requireAuth(req);

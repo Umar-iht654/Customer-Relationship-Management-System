@@ -28,16 +28,22 @@ function serveSessions(initial: Session[]) {
 beforeEach(() => server.use(signedIn));
 
 describe('settings', () => {
-  it('shows the account details', async () => {
+  it('shows the profile, ready to edit, with the email fixed', async () => {
     renderApp('/settings');
 
-    const account = await screen.findByRole('region', { name: 'Account' });
-    for (const value of [testUser.name, testUser.businessName, testUser.email, testUser.timezone]) {
-      expect(within(account).getAllByText(value)[0]).toBeInTheDocument();
-    }
-    // Read-only: there's no API to change them, so no edit controls are offered.
-    expect(within(account).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(account).queryByRole('textbox')).not.toBeInTheDocument();
+    const profile = await screen.findByRole('form', { name: 'Profile' });
+    expect(within(profile).getByRole('textbox', { name: /^Name/ })).toHaveValue(testUser.name);
+    expect(within(profile).getByRole('textbox', { name: /^Business name/ })).toHaveValue(
+      testUser.businessName,
+    );
+    expect(within(profile).getByRole('combobox', { name: /^Time zone/ })).toHaveValue(
+      testUser.timezone,
+    );
+    const email = within(profile).getByRole('textbox', { name: /^Email/ });
+    expect(email).toHaveValue(testUser.email);
+    expect(email).toBeDisabled();
+    // Nothing to save until something changes.
+    expect(within(profile).getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 
   it('lists active sessions and marks this device', async () => {
@@ -56,9 +62,34 @@ describe('settings', () => {
     const [current, other] = await within(sessions).findAllByRole('listitem');
     expect(current).toHaveTextContent('Chrome on Windows');
     expect(current).toHaveTextContent('This device');
-    expect(within(current!).queryByRole('button')).not.toBeInTheDocument();
+    // This device signs out on its own; other devices are signed out remotely.
+    expect(within(current!).getByRole('button', { name: 'Sign out of this device' })).toBeVisible();
     expect(other).toHaveTextContent('Safari on iOS');
     expect(other).toHaveTextContent('198.51.100.4');
+  });
+
+  it('signs out of this device only, back to the login page', async () => {
+    serveSessions([session({ current: true }), session({ id: otherSessionId, current: false })]);
+    let loggedOut = false;
+    let loggedOutEverywhere = false;
+    server.use(
+      http.post(apiUrl('/auth/logout'), () => {
+        loggedOut = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(apiUrl('/auth/logout-all'), () => {
+        loggedOutEverywhere = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user, router } = renderApp('/settings');
+
+    await user.click(await screen.findByRole('button', { name: 'Sign out of this device' }));
+
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(loggedOut).toBe(true);
+    expect(loggedOutEverywhere).toBe(false);
   });
 
   it('signs out another session', async () => {
