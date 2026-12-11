@@ -6,7 +6,8 @@ import { Card, CardHeader } from '../../../components/ui/Card.tsx';
 import { EmptyState } from '../../../components/ui/EmptyState.tsx';
 import { Skeleton } from '../../../components/ui/Skeleton.tsx';
 import { formatDateTime, formatRelativeTime } from '../../../lib/format.ts';
-import { CONTACT_TYPES } from '../labels.ts';
+import { CONTACT_TYPES, contactTypeNoun } from '../../contact-history/labels.ts';
+import { CustomerLink } from '../../customers/CustomerLink.tsx';
 
 interface ActivityFeedProps {
   items: ActivityItem[] | undefined;
@@ -68,9 +69,8 @@ function ActivityRow({
 }) {
   const name = `${item.customer.firstName} ${item.customer.lastName}`;
   const contact = item.contact;
-  const { label, icon: Icon } = contact
-    ? CONTACT_TYPES[contact.type]
-    : { label: 'New customer', icon: UserPlus };
+  const { icon: Icon } = contact ? CONTACT_TYPES[contact.type] : { icon: UserPlus };
+  const label = contact ? contactTypeNoun(contact.type) : 'New customer';
 
   return (
     <li className="relative flex gap-3 pb-5 last:pb-0">
@@ -84,11 +84,16 @@ function ActivityRow({
             {contact ? (
               <>
                 <span className="font-medium">{label}</span> with{' '}
-                <span className="font-medium">{name}</span>
+                <CustomerLink id={item.customer.id} className="font-medium">
+                  {name}
+                </CustomerLink>
               </>
             ) : (
               <>
-                <span className="font-medium">{name}</span> added as a customer
+                <CustomerLink id={item.customer.id} className="font-medium">
+                  {name}
+                </CustomerLink>{' '}
+                added as a customer
               </>
             )}
           </p>

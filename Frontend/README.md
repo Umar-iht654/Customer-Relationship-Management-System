@@ -49,7 +49,8 @@ src/
     errors.ts            ApiError (status, code, message, details, requestId)
     types.ts             Readable aliases for the generated types (User, Customer, ...)
     schema.gen.ts        Generated from the OpenAPI document: don't edit
-  features/<feature>/    One folder per feature (auth, customers, dashboard, settings, landing):
+  features/<feature>/    One folder per feature (auth, customers, contact-history, dashboard,
+                         settings, landing):
     api.ts               Query keys and API calls
     hooks.ts             TanStack Query hooks used by components
     *Page.tsx            Route components; components/ for feature-only pieces
@@ -59,7 +60,8 @@ src/
                          useModal, Avatar, EmptyState...
     feedback/            Loading and error states, toast notifications (useToast)
   pages/                 App-level pages that belong to no feature (404, route errors)
-  lib/                   Formatting (numbers, dates, relative times), class names, user agents
+  lib/                   Formatting, time zones (timezone.ts), URL state (useSearchParamsState),
+                         class names, user agents
   config/env.ts          Build-time configuration (VITE_* variables)
   test/                  Test setup, mock API server (MSW), fixtures, render helpers
 openapi/openapi.json     Snapshot of the backend's OpenAPI document (generated)
@@ -138,7 +140,28 @@ React Router, configured in `src/app/routes.tsx`.
 Page state that's worth sharing or keeping on reload lives in the URL:
 
 - the customer list's search, filters, sort and page (`/customers?status=WON&sort=name-asc`);
-- the dashboard period (`/dashboard?period=12w`).
+- the dashboard period (`/dashboard?period=12w`);
+- a customer profile's timeline filters (`/customers/:id?type=CALL,EMAIL&from=2026-01-01`).
+
+Update URL state with `useSearchParamsState` (`lib/`), not React Router's `setSearchParams(fn)`
+directly: the latter passes `fn` the params from the last render, so two quick changes (say,
+"Clear filters" then a date) would lose the first.
+
+Customer names link to their profile (`/customers/:id`) through `CustomerLink`, which remembers
+the page it came from, so the profile's back link returns to the filtered list or the dashboard.
+
+## Dates and time zones
+
+Dates are shown, entered and filtered in the user's **account** time zone (`user.timezone`),
+the same zone the API uses for dashboard buckets, even if the browser is elsewhere.
+`lib/timezone.ts` converts between instants and `<input type="date">` / `datetime-local`
+values in that zone, including the daylight-saving edge cases:
+
+- a time that happens twice (clocks going back) means the first;
+- a time that never happens (clocks going forward) lands just after the jump.
+
+Date-range filters are whole days. "To" includes the whole end day, sent as the start of the
+following day, because the API's `to` is exclusive.
 
 ## UI
 
@@ -172,6 +195,16 @@ The customer form (`features/customers/CustomerFormDialog.tsx`) is the pattern f
 - **Duplicate emails warn, not block:** two customers can share an inbox. The form checks the
   email as you type (an exact `?email=` lookup) and shows a notice. After saving or
   restoring, the API's `DUPLICATE_EMAIL` warning is shown as a notification.
+
+### Contact history
+
+A customer's interactions (`features/contact-history`) load a page at a time through the API's
+cursor (`useInfiniteQuery`, "Load older interactions"), grouped by day.
+
+- **Changes refresh everything they affect.** Recording, editing or deleting an interaction calls
+  `invalidateInteractionData`: the timelines, the customer data and every dashboard statistic.
+- **Deleting is permanent.** The API has no restore for interactions, so the confirmation says
+  so and no Undo is offered (unlike customers, which go to the trash).
 
 ### Dialogs and notifications
 

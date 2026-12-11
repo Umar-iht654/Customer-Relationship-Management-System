@@ -15,9 +15,12 @@ import { useRestoreWithFeedback } from './useRestoreWithFeedback.ts';
 export function DeleteCustomerDialog({
   customer,
   onClose,
+  onDeleted,
 }: {
   customer: Customer;
   onClose: () => void;
+  /** Called once they're in the trash, e.g. to leave their profile page. */
+  onDeleted?: () => void;
 }) {
   const cancel = useRef<HTMLButtonElement>(null);
   const remove = useDeleteCustomer();
@@ -33,6 +36,7 @@ export function DeleteCustomerDialog({
           action: { label: 'Undo', onClick: () => restore(customer) },
         });
         onClose();
+        onDeleted?.();
       },
     });
   }

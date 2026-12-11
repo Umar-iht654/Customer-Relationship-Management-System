@@ -8,6 +8,7 @@ import { formatDate } from '../../../lib/format.ts';
 import { SOURCE_LABELS } from '../labels.ts';
 import { StatusBadge } from '../StatusBadge.tsx';
 import { StatusSelect } from '../StatusSelect.tsx';
+import { CustomerLink } from '../CustomerLink.tsx';
 import type { CustomerView } from '../useCustomerFilters.ts';
 
 export interface CustomerListProps {
@@ -22,6 +23,12 @@ export interface CustomerListProps {
 }
 
 const fullName = (c: Customer) => `${c.firstName} ${c.lastName}`;
+
+/** Links to the profile; customers in the trash have none, so there it's plain text. */
+function CustomerName({ customer, view }: { customer: Customer; view: CustomerView }) {
+  if (view === 'trash') return <>{fullName(customer)}</>;
+  return <CustomerLink id={customer.id}>{fullName(customer)}</CustomerLink>;
+}
 
 /** The customers as a table on wider screens and as cards on phones. */
 export function CustomerList(props: CustomerListProps) {
@@ -75,7 +82,9 @@ function CustomerTable({ customers, view, timeZone, ...actions }: CustomerListPr
                 <div className="flex items-center gap-3">
                   <Avatar name={fullName(customer)} size="sm" />
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-slate-900">{fullName(customer)}</p>
+                    <p className="truncate font-medium text-slate-900">
+                      <CustomerName customer={customer} view={view} />
+                    </p>
                     <p className="truncate text-slate-500">{customer.email ?? 'No email'}</p>
                   </div>
                 </div>
@@ -121,7 +130,9 @@ function CustomerCards({ customers, view, timeZone, ...actions }: CustomerListPr
         <li key={customer.id} className="flex gap-3 px-4 py-4">
           <Avatar name={fullName(customer)} size="sm" />
           <div className="min-w-0 flex-1">
-            <p className="truncate font-medium text-slate-900">{fullName(customer)}</p>
+            <p className="truncate font-medium text-slate-900">
+              <CustomerName customer={customer} view={view} />
+            </p>
             <p className="truncate text-sm text-slate-500">
               {[customer.company, customer.email].filter(Boolean).join(' · ') ||
                 'No contact details'}

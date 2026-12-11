@@ -44,6 +44,13 @@ export const routes: RouteObject[] = [
                 }),
               },
               {
+                path: '/customers/:customerId',
+                lazy: async () => ({
+                  Component: (await import('../features/customers/CustomerProfilePage.tsx'))
+                    .CustomerProfilePage,
+                }),
+              },
+              {
                 path: '/settings',
                 lazy: async () => ({
                   Component: (await import('../features/settings/SettingsPage.tsx')).SettingsPage,

@@ -36,6 +36,15 @@ export function Select({ className, children, ...props }: ComponentProps<'select
   );
 }
 
+export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
+  return (
+    <textarea
+      className={cn(control, 'h-auto min-h-24 resize-y px-3 py-2 leading-relaxed', className)}
+      {...props}
+    />
+  );
+}
+
 /** A visible label stacked above a control. */
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -57,6 +66,8 @@ export interface ControlProps {
 interface FormFieldProps {
   label: string;
   required?: boolean;
+  /** Tag fields that aren't required as "Optional" (on by default; off for filters). */
+  markOptional?: boolean;
   /** Shown in red and announced with the field; marks the control invalid. */
   error?: string;
   /** Help text, or a non-blocking notice, under the control. */
@@ -68,7 +79,14 @@ interface FormFieldProps {
  * A labelled form control with its error and hint wired up for assistive tech:
  * `<FormField label="Email" error={e}>{(props) => <Input {...props} />}</FormField>`
  */
-export function FormField({ label, required, error, hint, children }: FormFieldProps) {
+export function FormField({
+  label,
+  required,
+  markOptional = true,
+  error,
+  hint,
+  children,
+}: FormFieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
@@ -83,7 +101,9 @@ export function FormField({ label, required, error, hint, children }: FormFieldP
             *
           </span>
         ) : (
-          <span className="ml-1.5 text-xs font-normal text-slate-400">Optional</span>
+          markOptional && (
+            <span className="ml-1.5 text-xs font-normal text-slate-400">Optional</span>
+          )
         )}
       </label>
       <div className="mt-1.5">

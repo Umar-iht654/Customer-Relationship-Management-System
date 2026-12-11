@@ -31,6 +31,12 @@ export function fetchCustomers(params: CustomerListParams, signal?: AbortSignal)
   return unwrap(api.GET('/customers', { params: { query: params }, signal }));
 }
 
+/** One active customer (404 if it's in the trash or doesn't exist). */
+export async function fetchCustomer(id: string, signal?: AbortSignal): Promise<Customer> {
+  const { data } = await unwrap(api.GET('/customers/{id}', { params: { path: { id } }, signal }));
+  return data;
+}
+
 /** Active customers using `email` (exact match; the API normalises case). */
 export async function fetchCustomersByEmail(email: string, signal?: AbortSignal) {
   const { data } = await unwrap(

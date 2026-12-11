@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
-import { useSearchParams } from 'react-router';
 import type { CustomerListParams, CustomerSource, CustomerStatus } from '../../api/types.ts';
+import { useSearchParamsState } from '../../lib/useSearchParamsState.ts';
 import { isSource, isStatus } from './labels.ts';
 
 /** The sort choices offered in the UI, each a sort field + direction the API supports. */
@@ -44,7 +44,7 @@ export interface CustomerFilters {
  * a hand-edited URL fall back to the defaults.
  */
 export function useCustomerFilters() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParamsState();
 
   const filters = useMemo<CustomerFilters>(() => {
     const status = searchParams.get('status');
@@ -90,8 +90,12 @@ export function useCustomerFilters() {
 
   /** Clears search and filters, staying in the current view. */
   const clear = useCallback(
-    () => setSearchParams(filters.view === 'trash' ? { view: 'trash' } : {}, { replace: true }),
-    [setSearchParams, filters.view],
+    () =>
+      setSearchParams(
+        (current) => new URLSearchParams(current.get('view') === 'trash' ? { view: 'trash' } : {}),
+        { replace: true },
+      ),
+    [setSearchParams],
   );
 
   const params: CustomerListParams = {

@@ -6,6 +6,7 @@ import { Card, CardHeader } from '../../../components/ui/Card.tsx';
 import { EmptyState } from '../../../components/ui/EmptyState.tsx';
 import { Skeleton } from '../../../components/ui/Skeleton.tsx';
 import { formatNumber } from '../../../lib/format.ts';
+import { CustomerLink } from '../../customers/CustomerLink.tsx';
 import { StatusBadge } from '../../customers/StatusBadge.tsx';
 
 type FollowUps = ContactStats['needsFollowUp'];
@@ -45,7 +46,9 @@ export function FollowUpList({ followUps }: { followUps: FollowUps | undefined }
               <li key={customer.id} className="flex items-center gap-3 py-3">
                 <Avatar name={name} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-slate-900">{name}</p>
+                  <p className="truncate text-sm font-medium text-slate-900">
+                    <CustomerLink id={customer.id}>{name}</CustomerLink>
+                  </p>
                   <p className="truncate text-sm text-slate-500">
                     {lastContactDate
                       ? `Last contacted ${days(daysSinceContact)} ago`

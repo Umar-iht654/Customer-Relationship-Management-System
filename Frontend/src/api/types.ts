@@ -32,6 +32,9 @@ export type DuplicateEmailWarning = Schemas['DuplicateEmailWarning'];
 
 export type ContactHistoryEntry = Schemas['ContactHistoryEntry'];
 export type ContactType = ContactHistoryEntry['type'];
+export type CreateContactHistoryRequest = Schemas['CreateContactHistoryRequest'];
+export type UpdateContactHistoryRequest = Schemas['UpdateContactHistoryRequest'];
+export type TimelineParams = QueryParams<'/customers/{customerId}/contact-history'>;
 
 export type Session = Schemas['Session'];
 

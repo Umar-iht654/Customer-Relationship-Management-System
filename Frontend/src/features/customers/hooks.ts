@@ -17,11 +17,14 @@ import {
   createCustomer,
   customerKeys,
   deleteCustomer,
+  fetchCustomer,
   fetchCustomers,
   fetchCustomersByEmail,
   updateCustomer,
 } from './api.ts';
 import { isValidEmail, normalizeEmail } from './customerForm.ts';
+
+type CustomerPage = Awaited<ReturnType<typeof fetchCustomers>>;
 
 /** One page of customers. Keeps showing the previous page while the next one loads. */
 export function useCustomers(params: CustomerListParams = {}) {
@@ -33,12 +36,35 @@ export function useCustomers(params: CustomerListParams = {}) {
 }
 
 /**
- * After any change to a customer: refetch every customer list (active, trash, filtered
- * pages, email lookups) and every dashboard statistic, so all views agree.
+ * One customer, for their profile. Shows straight away from any list already loaded, and
+ * fetches the full, current record in the background.
  */
-export function invalidateCustomerData(queryClient: QueryClient) {
+export function useCustomer(id: string) {
+  const queryClient = useQueryClient();
+  return useQuery<Customer, Error, Customer, ReturnType<typeof customerKeys.detail>>({
+    queryKey: customerKeys.detail(id),
+    queryFn: ({ signal }) => fetchCustomer(id, signal),
+    placeholderData: () =>
+      queryClient
+        .getQueriesData<CustomerPage>({ queryKey: customerKeys.lists() })
+        .flatMap(([, page]) => page?.data ?? [])
+        .find((customer) => customer.id === id && !customer.deletedAt),
+  });
+}
+
+/**
+ * After any change to a customer: refetch every customer query (lists, trash, profiles,
+ * email lookups) and every dashboard statistic, so all views agree.
+ * `except` skips one customer's profile: one just moved to the trash, whose page is being
+ * left, would otherwise be refetched only to find it gone.
+ */
+export function invalidateCustomerData(queryClient: QueryClient, except?: { id: string }) {
+  const skipped = except && JSON.stringify(customerKeys.detail(except.id));
   return Promise.all([
-    queryClient.invalidateQueries({ queryKey: customerKeys.all }),
+    queryClient.invalidateQueries({
+      queryKey: customerKeys.all,
+      predicate: (query) => JSON.stringify(query.queryKey) !== skipped,
+    }),
     queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
   ]);
 }
@@ -60,8 +86,6 @@ export function useUpdateCustomer() {
   });
 }
 
-type CustomerPage = Awaited<ReturnType<typeof fetchCustomers>>;
-
 /**
  * Moves a customer to another pipeline stage. The lists update immediately (optimistic)
  * and roll back if the API refuses; then everything is refetched.
@@ -82,10 +106,18 @@ export function useChangeCustomerStatus() {
             data: page.data.map((c) => (c.id === customer.id ? { ...c, status } : c)),
           },
       );
-      return { previous };
+      // ...and their profile, if it's open.
+      const detailKey = customerKeys.detail(customer.id);
+      await queryClient.cancelQueries({ queryKey: detailKey });
+      const previousDetail = queryClient.getQueryData<Customer>(detailKey);
+      if (previousDetail) queryClient.setQueryData(detailKey, { ...previousDetail, status });
+      return { previous, previousDetail };
     },
-    onError: (_error, _variables, context) => {
+    onError: (_error, { customer }, context) => {
       for (const [key, page] of context?.previous ?? []) queryClient.setQueryData(key, page);
+      if (context?.previousDetail) {
+        queryClient.setQueryData(customerKeys.detail(customer.id), context.previousDetail);
+      }
     },
     onSettled: () => invalidateCustomerData(queryClient),
   });
@@ -95,7 +127,8 @@ export function useDeleteCustomer() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (customer: Customer) => deleteCustomer(customer.id),
-    onSuccess: () => invalidateCustomerData(queryClient),
+    // Their profile is now gone: don't refetch it (the page leaves for the list).
+    onSuccess: (_result, customer) => invalidateCustomerData(queryClient, customer),
   });
 }
 
