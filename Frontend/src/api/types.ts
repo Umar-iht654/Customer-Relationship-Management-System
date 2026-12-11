@@ -26,6 +26,9 @@ export type Customer = Schemas['Customer'];
 export type CustomerStatus = Customer['status'];
 export type CustomerSource = Customer['source'];
 export type CustomerListParams = QueryParams<'/customers'>;
+export type CreateCustomerRequest = Schemas['CreateCustomerRequest'];
+export type UpdateCustomerRequest = Schemas['UpdateCustomerRequest'];
+export type DuplicateEmailWarning = Schemas['DuplicateEmailWarning'];
 
 export type ContactHistoryEntry = Schemas['ContactHistoryEntry'];
 export type ContactType = ContactHistoryEntry['type'];

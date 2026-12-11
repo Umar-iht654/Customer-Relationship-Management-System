@@ -26,7 +26,11 @@ export const PAGE_SIZE = 20;
 
 const isSortKey = (value: string | null): value is SortKey => !!value && value in SORT_OPTIONS;
 
+/** Active customers, or the trash (deleted customers, which can be restored). */
+export type CustomerView = 'active' | 'trash';
+
 export interface CustomerFilters {
+  view: CustomerView;
   q: string;
   status: CustomerStatus | null;
   source: CustomerSource | null;
@@ -48,6 +52,7 @@ export function useCustomerFilters() {
     const sort = searchParams.get('sort');
     const page = Number(searchParams.get('page'));
     return {
+      view: searchParams.get('view') === 'trash' ? 'trash' : 'active',
       q: searchParams.get('q') ?? '',
       status: isStatus(status) ? status : null,
       source: isSource(source) ? source : null,
@@ -67,6 +72,7 @@ export function useCustomerFilters() {
               value === null ||
               value === '' ||
               (key === 'sort' && value === DEFAULT_SORT) ||
+              (key === 'view' && value === 'active') ||
               (key === 'page' && value === 1);
             if (isDefault) next.delete(key);
             else next.set(key, String(value));
@@ -74,18 +80,25 @@ export function useCustomerFilters() {
           if (!('page' in changes)) next.delete('page');
           return next;
         },
-        { replace: !('page' in changes) }, // typing in search shouldn't flood history
+        // Paging and switching view are navigation (Back undoes them); typing in search
+        // and changing filters replace the entry so they don't flood the history.
+        { replace: !('page' in changes || 'view' in changes) },
       );
     },
     [setSearchParams],
   );
 
-  const clear = useCallback(() => setSearchParams({}, { replace: true }), [setSearchParams]);
+  /** Clears search and filters, staying in the current view. */
+  const clear = useCallback(
+    () => setSearchParams(filters.view === 'trash' ? { view: 'trash' } : {}, { replace: true }),
+    [setSearchParams, filters.view],
+  );
 
   const params: CustomerListParams = {
     ...(filters.q.trim() && { q: filters.q.trim() }),
     ...(filters.status && { status: filters.status }),
     ...(filters.source && { source: filters.source }),
+    ...(filters.view === 'trash' && { deleted: 'true' }),
     sort: SORT_OPTIONS[filters.sort].sort,
     order: SORT_OPTIONS[filters.sort].order,
     page: filters.page,

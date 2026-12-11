@@ -55,8 +55,9 @@ src/
     *Page.tsx            Route components; components/ for feature-only pieces
   components/
     layout/              App shell: sidebar, mobile drawer, navigation items (navigation.ts)
-    ui/                  Design-system primitives: Button, Card, fields, Avatar, EmptyState...
-    feedback/            Loading and error states
+    ui/                  Design-system primitives: Button, Card, fields (FormField), Dialog,
+                         useModal, Avatar, EmptyState...
+    feedback/            Loading and error states, toast notifications (useToast)
   pages/                 App-level pages that belong to no feature (404, route errors)
   lib/                   Formatting (numbers, dates, relative times), class names, user agents
   config/env.ts          Build-time configuration (VITE_* variables)
@@ -110,6 +111,16 @@ can be invalidated together after a mutation:
 queryClient.invalidateQueries({ queryKey: customerKeys.lists() });
 ```
 
+After a change, invalidate everything the change can affect. For customers that's
+`invalidateCustomerData(queryClient)` (in `features/customers/hooks.ts`): every customer list
+(active, trash, filtered pages, email lookups) and every dashboard statistic, so all views agree.
+Inline edits such as changing a customer's stage update the cached lists optimistically, and roll
+back if the API refuses.
+
+Feedback for a mutation that can outlive its component (for example "Undo" in a notification
+after a dialog has closed) belongs in `useMutation`'s own callbacks: TanStack Query skips the
+callbacks passed to `mutate()` once their component has unmounted.
+
 Queries are fresh for 30 seconds. Network failures and 5xx responses are retried twice. 4xx
 responses are not retried, because the same request would fail again. The React Query devtools
 are available in development (bottom-right button).
@@ -143,6 +154,36 @@ Page state that's worth sharing or keeping on reload lives in the URL:
 - **Only what's implemented:** don't add buttons or menu items for features that don't exist
   yet. Settings shows the account read-only because the API has no endpoint to edit it.
 
+### Forms
+
+The customer form (`features/customers/CustomerFormDialog.tsx`) is the pattern for forms:
+
+- **Pure form module:** values, validation and request-building live in a plain module
+  (`customerForm.ts`), with unit tests. The rules mirror the API's Zod schemas; the API still
+  validates everything, and `errorsFromApi` maps its `VALIDATION_ERROR` details back onto the
+  fields.
+- **When fields are checked:** on blur once the field has been edited, live while a flagged field
+  is being fixed, and all at once on submit, after which focus moves to the first problem.
+  Tabbing past an untouched field doesn't flag it.
+- **Accessible errors:** `FormField` links the label, the error (`aria-invalid`,
+  `aria-describedby`) and any hint to the control.
+- **Edits send only changed fields:** a cleared optional field is sent as `null`; nothing
+  changed means no request.
+- **Duplicate emails warn, not block:** two customers can share an inbox. The form checks the
+  email as you type (an exact `?email=` lookup) and shows a notice. After saving or
+  restoring, the API's `DUPLICATE_EMAIL` warning is shown as a notification.
+
+### Dialogs and notifications
+
+- **`Dialog`:** a modal. Render it conditionally; it traps focus, closes on Escape, and returns
+  focus to where it was. Use `role="alertdialog"` for confirmations, with focus on the safe
+  choice (Cancel). The mobile navigation drawer uses the same `useModal` behaviour.
+- **`useToast()`:** short-lived notifications (bottom right), with an optional action such as
+  "Undo". Errors are announced as alerts, everything else politely.
+- **The trash:** moving a customer to the trash is a soft delete, so the confirmation says it can
+  be undone, and the notification offers an immediate Undo. Restoring happens from the Trash view
+  (`/customers?view=trash`).
+
 ### Charts
 
 Charts follow a few rules so they stay honest and accessible:
@@ -168,6 +209,9 @@ Charts follow a few rules so they stay honest and accessible:
 - **Unhandled requests fail:** a request with no handler fails the test.
 - **Typed fixtures:** fixtures in `src/test/fixtures.ts` use the generated API types, so they
   break when the API changes.
+- **Stateful mocks for workflows:** `features/customers/CustomerManagement.test.tsx` serves the
+  customer endpoints from an in-memory store, with dashboard totals computed from it, so a
+  test can check that saving one thing refreshes the other views.
 - **Whole-app rendering:** `renderApp('/path')` renders the whole app at a URL with a fresh query
   cache, and returns Testing Library's helpers, a `userEvent` instance and the router.
 

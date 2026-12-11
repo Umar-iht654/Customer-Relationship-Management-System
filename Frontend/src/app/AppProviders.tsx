@@ -2,6 +2,7 @@ import { type QueryClient, QueryClientProvider, useQueryClient } from '@tanstack
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { type ReactNode, useEffect } from 'react';
 import { onSessionEnded } from '../api/session.ts';
+import { ToastProvider } from '../components/feedback/Toaster.tsx';
 import { clearSessionData } from '../features/auth/api.ts';
 
 /**
@@ -24,7 +25,7 @@ export function AppProviders({ queryClient, children }: AppProvidersProps) {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionEndedHandler />
-      {children}
+      <ToastProvider>{children}</ToastProvider>
       {import.meta.env.DEV && import.meta.env.MODE !== 'test' && (
         <ReactQueryDevtools buttonPosition="bottom-right" />
       )}

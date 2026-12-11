@@ -1,7 +1,8 @@
 import { Menu, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { cn } from '../../lib/cn.ts';
+import { useModal } from '../ui/useModal.ts';
 import { BrandMark } from './BrandMark.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { useSidebarCollapsed } from './useSidebarCollapsed.ts';
@@ -75,25 +76,7 @@ export function AppLayout() {
 function MobileDrawer({ onClose }: { onClose: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
-
-  useEffect(() => {
-    closeButton.current?.focus();
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden'; // the page behind shouldn't scroll
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseRef.current();
-      if (event.key === 'Tab' && panel.current) trapFocus(event, panel.current);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, []);
+  useModal(panel, onClose, closeButton);
 
   return (
     <div className="fixed inset-0 z-40 lg:hidden">
@@ -123,21 +106,4 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
       </div>
     </div>
   );
-}
-
-/** Keeps Tab and Shift+Tab cycling inside `container` (it's a modal: the page is inert). */
-function trapFocus(event: KeyboardEvent, container: HTMLElement) {
-  const focusable = container.querySelectorAll<HTMLElement>(
-    'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
-  );
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  if (!first || !last) return;
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
 }
