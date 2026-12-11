@@ -23,6 +23,8 @@ describe('API documentation', () => {
         '/customers',
         '/customers/{id}',
         '/customers/{id}/restore',
+        '/customers/{customerId}/notes',
+        '/notes/{id}',
         '/health',
         '/health/ready',
       ]),

@@ -51,8 +51,8 @@ src/
     errors.ts            ApiError (status, code, message, details, requestId)
     types.ts             Readable aliases for the generated types (User, Customer, ...)
     schema.gen.ts        Generated from the OpenAPI document: don't edit
-  features/<feature>/    One folder per feature (auth, customers, contact-history, dashboard,
-                         settings, landing):
+  features/<feature>/    One folder per feature (auth, customers, contact-history, notes,
+                         dashboard, settings, landing):
     api.ts               Query keys and API calls
     hooks.ts             TanStack Query hooks used by components
     *Page.tsx            Route components; components/ for feature-only pieces
@@ -260,6 +260,24 @@ cursor (`useInfiniteQuery`, "Load older interactions"), grouped by day.
   `invalidateInteractionData`: the timelines, the customer data and every dashboard statistic.
 - **Deleting is permanent.** The API has no restore for interactions, so the confirmation says
   so and no Undo is offered (unlike customers, which go to the trash).
+
+### Notes
+
+A customer's notes (`features/notes`) sit in the profile's side panel, under Details: standing
+information about the customer, kept apart from the timeline of interactions.
+
+- **Data:** `useNotes` is an infinite query (10 per page, newest first, "Show older notes").
+  Creating, editing or deleting a note invalidates only that customer's list
+  (`noteKeys.list(customerId)`): notes don't feed the dashboard or the customer record.
+  `invalidateCustomerData` also refreshes notes, so restoring a customer brings its notes back.
+- **Editing:** `NoteEditor` is one multiline box for adding and editing. Enter adds a line,
+  Ctrl/⌘+Enter saves, Escape cancels an edit. `noteForm.ts` mirrors the API's rules (trimmed,
+  1–10,000 characters, line breaks kept) and shows a counter near the limit. If saving fails the
+  text is kept. Saving an unchanged note just closes the box, so it isn't marked edited.
+- **Dates:** each note shows when it was created (date and time in the account time zone) and,
+  once changed, "Edited …" with the exact time on hover. Long notes start collapsed with
+  "Show more".
+- **Deleting** asks first and can't be undone (the API has no restore for notes).
 
 ### Dialogs and notifications
 

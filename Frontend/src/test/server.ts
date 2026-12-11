@@ -34,6 +34,9 @@ export const defaultHandlers = [
   http.get(apiUrl('/dashboard/contact-history'), () => HttpResponse.json({ data: contactStats() })),
   http.get(apiUrl('/dashboard/activity'), () => HttpResponse.json({ data: [] })),
   http.get(apiUrl('/auth/sessions'), () => HttpResponse.json({ data: [session()] })),
+  http.get(apiUrl('/customers/:customerId/notes'), () =>
+    HttpResponse.json({ data: [], meta: { limit: 10, hasMore: false, nextCursor: null } }),
+  ),
 ];
 
 export const server = setupServer(...defaultHandlers);

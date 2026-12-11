@@ -209,6 +209,33 @@ GET /contact-history?limit=20&cursor=<nextCursor>   (same filters and order)  ..
 See decision 10 in [`Docs/databaseDesign.md`](../Docs/databaseDesign.md) for how the cursor query is
 kept fast at any depth.
 
+## Notes
+
+Free-text notes on a customer: standing information (preferences, key contacts, account details), kept
+separate from the contact history of individual interactions. Same rules as contact history: login
+required, only the user's own notes, other users' notes return `404`, and a customer's notes are hidden
+while it's in the trash and come back when it's restored.
+
+| Endpoint                            | Purpose                          |
+| ----------------------------------- | -------------------------------- |
+| `GET /customers/:customerId/notes`  | A customer's notes, newest first |
+| `POST /customers/:customerId/notes` | Add a note                       |
+| `GET /notes/:id`                    | One note                         |
+| `PATCH /notes/:id`                  | Change the note's content        |
+| `DELETE /notes/:id`                 | Soft delete                      |
+
+**Content:** `content` is required, 1 to 10,000 characters, and multiline: line breaks and inner spacing
+are kept, Windows line endings become `\n`, and leading/trailing blank space is trimmed.
+
+**Edited notes:** each note has `createdAt`, `updatedAt` and `editedAt`, which is `null` until the
+content is changed and then the time of the last edit. A new note's `createdAt` and `updatedAt` are set
+from one clock reading (by default the database sets one and Prisma the other, a few milliseconds
+apart), so "edited" is exact. Saving the same content again is a no-op and doesn't mark the note edited;
+deleting doesn't touch `updatedAt`.
+
+**Listing:** newest first (`createdAt`, then `id`), cursor-paged like contact history: `limit` (1–100,
+default 20) and `cursor` from `meta.nextCursor`.
+
 ## Dashboard
 
 Read-only statistics for the logged-in user. Customers in the trash, deleted interactions and

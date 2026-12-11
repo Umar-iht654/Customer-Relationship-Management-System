@@ -36,6 +36,10 @@ export type CreateContactHistoryRequest = Schemas['CreateContactHistoryRequest']
 export type UpdateContactHistoryRequest = Schemas['UpdateContactHistoryRequest'];
 export type TimelineParams = QueryParams<'/customers/{customerId}/contact-history'>;
 
+export type Note = Schemas['Note'];
+export type CreateNoteRequest = Schemas['CreateNoteRequest'];
+export type UpdateNoteRequest = Schemas['UpdateNoteRequest'];
+
 export type Session = Schemas['Session'];
 
 export type CustomerStats = Schemas['CustomerStats'];

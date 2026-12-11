@@ -21,8 +21,9 @@ This CRM system provides a central place to manage customer relationships. Users
 Built:
 
 * **Customer management** — add, edit, search, filter and sort customers; move them to a trash and restore them; duplicate-email warnings.
-* **Customer profiles** — details, contact links, pipeline stage and the full contact history in one place.
+* **Customer profiles** — details, contact links, pipeline stage, notes and the full contact history in one place.
 * **Contact history** — record, edit and delete calls, emails, meetings and messages on a timeline filtered by type and date.
+* **Notes** — keep important information about a customer (preferences, key contacts, account details) on their profile, separate from the contact history; add, edit and delete multiline notes, with creation dates and an "edited" marker.
 * **Sales pipeline stages** — move customers through New Lead, Contacted, Interested, Proposal Sent, Won and Lost from the list or their profile.
 * **Dashboard** — customer totals, win rate, open pipeline, new customers and interactions over time, stage and source breakdowns, customers needing follow-up, and recent activity.
 * **Authentication** — sign up, log in, sessions on several devices, and signing out one or all of them; every user sees only their own data.
@@ -30,7 +31,6 @@ Built:
 Planned:
 
 * **Follow-up reminders** — schedule and track upcoming or overdue follow-ups.
-* **Notes** — save important customer information.
 * **Pipeline board** — a drag-and-drop view of the stages.
 
 ---
@@ -155,10 +155,10 @@ Two GitHub Actions workflows run on pull requests and pushes to `main`:
    * ✅ Backend foundation: TypeScript, validation, error handling, logging, security middleware, automated tests and CI.
 3. ✅ Build user registration, login and protected routes (with refresh-token rotation, reuse detection, session management and rate limiting).
 4. ✅ Implement customer CRUD functionality (search, filtering, sorting, paging, soft delete with restore, duplicate-email warnings).
-5. Add customer profiles, notes and contact history.
+5. ✅ Add customer profiles, notes and contact history.
    * ✅ Contact history: record, view, update and soft-delete interactions; timeline and activity feed with type/date filters, chronological ordering and cursor paging.
    * ✅ Customer profiles: details, inline editing and stage changes, and a filterable contact-history timeline (record, edit and delete interactions).
-   * Notes.
+   * ✅ Notes: add, edit and delete multiline notes on a customer's profile, newest first with cursor paging, creation dates and an "edited" marker; separate from contact history.
 6. Add follow-up reminders and pipeline status updates.
    * ✅ Pipeline stage changes from the customer list and profile.
    * Reminders, and a pipeline board.

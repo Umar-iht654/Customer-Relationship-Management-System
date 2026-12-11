@@ -23,6 +23,7 @@ import { Skeleton } from '../../components/ui/Skeleton.tsx';
 import { formatDate, formatRelativeTime } from '../../lib/format.ts';
 import { useSession } from '../auth/hooks.ts';
 import { ContactTimeline } from '../contact-history/ContactTimeline.tsx';
+import { NotesPanel } from '../notes/NotesPanel.tsx';
 import { CustomerFormDialog } from './CustomerFormDialog.tsx';
 import { DeleteCustomerDialog } from './DeleteCustomerDialog.tsx';
 import { useCustomer } from './hooks.ts';
@@ -111,7 +112,10 @@ export function CustomerProfilePage() {
         {/* Attributes: a right-hand panel on desktop, first on phones. */}
         <aside className="border-line bg-surface-subtle px-4 py-5 sm:px-6 lg:order-2 lg:border-l lg:px-5">
           {data ? (
-            <DetailsPanel customer={data} timeZone={timeZone} />
+            <div className="space-y-8">
+              <DetailsPanel customer={data} timeZone={timeZone} />
+              <NotesPanel customerId={data.id} customerName={name!} timeZone={timeZone} />
+            </div>
           ) : (
             <Skeleton className="h-64 rounded-xl" />
           )}
