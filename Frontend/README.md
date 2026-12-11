@@ -6,7 +6,9 @@ from the API's OpenAPI document.
 
 ## Getting started
 
-Requirements: Node.js 22.22+ (24 recommended), and the backend running locally (see its README).
+Requirements: Node.js 22.22+ (24 recommended) with a current npm (`npm install -g npm@latest`;
+npm 11.6 writes a lock file that newer npm rejects in `npm ci`), and the backend running locally
+(see its README).
 
 ```bash
 npm install

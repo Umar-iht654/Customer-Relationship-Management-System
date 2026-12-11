@@ -16,15 +16,20 @@ This CRM system provides a central place to manage customer relationships. Users
 
 ## Key Features
 
-* **Customer management** — add, view, update and delete customer records.
-* **Customer profiles** — view customer details, notes, reminders and contact history in one place.
-* **Contact history** — record calls, emails, meetings and messages.
+Built:
+
+* **Customer management** — add, edit, search, filter and sort customers; move them to a trash and restore them; duplicate-email warnings.
+* **Customer profiles** — details, contact links, pipeline stage and the full contact history in one place.
+* **Contact history** — record, edit and delete calls, emails, meetings and messages on a timeline filtered by type and date.
+* **Sales pipeline stages** — move customers through New Lead, Contacted, Interested, Proposal Sent, Won and Lost from the list or their profile.
+* **Dashboard** — customer totals, win rate, open pipeline, new customers and interactions over time, stage and source breakdowns, customers needing follow-up, and recent activity.
+* **Authentication** — sign up, log in, sessions on several devices, and signing out one or all of them; every user sees only their own data.
+
+Planned:
+
 * **Follow-up reminders** — schedule and track upcoming or overdue follow-ups.
 * **Notes** — save important customer information.
-* **Sales pipeline** — move customers through stages such as New Lead, Contacted, Interested, Proposal Sent, Won and Lost.
-* **Dashboard** — view total customers, active leads, won customers, overdue follow-ups and recent activity.
-* **Search and filtering** — quickly find customers by name, status or follow-up date.
-* **Authentication** — users can register, log in and access their own CRM data securely.
+* **Pipeline board** — a drag-and-drop view of the stages.
 
 ---
 
@@ -50,15 +55,15 @@ This CRM system provides a central place to manage customer relationships. Users
 
 ---
 
-## Planned Pages
+## Pages
 
-* Login and Register
-* Dashboard
-* Customers
-* Customer Detail Page
-* Add/Edit Customer
-* Pipeline
-* Reminders
+* ✅ Log in and sign up
+* ✅ Dashboard
+* ✅ Customers (with the trash, and add/edit forms)
+* ✅ Customer profile, with contact history
+* ✅ Settings (account details and active sessions)
+* Pipeline board (planned)
+* Reminders (planned)
 
 ---
 
@@ -122,6 +127,25 @@ API types are generated from the backend's OpenAPI document: run `npm run api:ge
 
 ---
 
+## Continuous Integration and Dependency Updates
+
+Two GitHub Actions workflows run on pull requests and pushes to `main`:
+
+| Workflow | Runs when | Checks |
+| -------- | --------- | ------ |
+| **Backend CI** | `Backend/**` changes | On Node 22 and 24: type-check, lint, formatting, Prisma schema and migrations (applied to an empty database, plus a check for schema changes without a migration), the seed, unit and integration tests with coverage, the build and `npm audit`. Then the auth and cookie tests in Chromium, Firefox and WebKit |
+| **Frontend CI** | `Frontend/**` changes, and backend source or dependency changes (they can change the OpenAPI document the frontend's types come from) | On Node 22 and 24: the API types match the backend, type-check, lint, formatting, tests with coverage, the build and `npm audit` |
+
+**Dependabot** opens weekly pull requests, each checked by these workflows:
+
+- **npm (both projects):** minor and patch updates only, grouped into one PR per project.
+  - **No majors:** they can drop Node versions, change APIs or need peers to move in step, so they're upgraded by hand, one at a time (`npm outdated` lists them).
+  - **No TypeScript minors:** TypeScript's minor releases can break the build, and `typescript-eslint` supports only a fixed range.
+  - **No Prisma:** it's pinned and upgraded deliberately.
+- **GitHub Actions:** workflows use major tags (`@v7`), so new majors are the only updates. They're allowed, grouped into one PR, and CI runs the changed workflows before merge.
+
+**Keep npm current** (`npm install -g npm@latest`). npm 11.6 writes lock files that omit an optional peer entry, which newer npm and npm 10 reject in `npm ci`. CI uses the npm bundled with each Node version, so it catches this.
+
 ## Development Plan
 
 1. ✅ Set up the React frontend and Express backend.
@@ -134,8 +158,11 @@ API types are generated from the backend's OpenAPI document: run `npm run api:ge
    * ✅ Customer profiles: details, inline editing and stage changes, and a filterable contact-history timeline (record, edit and delete interactions).
    * Notes.
 6. Add follow-up reminders and pipeline status updates.
+   * ✅ Pipeline stage changes from the customer list and profile.
+   * Reminders, and a pipeline board.
 7. ✅ Build the dashboard with CRM statistics (customer totals and win rate, status and source breakdowns, new-customer and interaction trends in the user's time zone, most-contacted customers, customers needing follow-up, recent activity). Reminder metrics follow with the reminders feature.
-8. Deploy the project.
+8. ✅ Build the frontend: TypeScript React app with a typed API client generated from the OpenAPI document, responsive layout, dashboard, customer management, profiles and contact history, sign up and log in, and settings.
+9. Deploy the project.
 
 ---
 
@@ -204,6 +231,7 @@ A living list, kept up to date as the project develops. Most limitations are del
 | Name and company sorting requires ICU support in PostgreSQL (`und-x-icu`) | Migrations fail on a PostgreSQL build without ICU (all major hosted providers include it) | Check this when choosing a host |
 | No deployment or continuous delivery yet | CI checks every change, but nothing is deployed automatically | Choose a host and add a deploy job |
 | No monitoring, metrics or log aggregation | Logs are structured JSON but only go to stdout | Ship logs to a log service; add health-check alerts and basic metrics |
+| Major dependency upgrades aren't automated | Dependabot only proposes minor and patch npm updates (TypeScript not even minors), so majors pile up until someone upgrades them by hand | Review `npm outdated` in each project regularly and upgrade one major at a time; CI's `npm audit` flags vulnerable versions meanwhile |
 | API docs (`/api/v1/docs`) are public in every environment | Anyone can read the API description (it contains no secrets or data) | Decide whether to disable or protect them in production |
 | `User.timezone` can only be set at registration | There's no endpoint to change it, so a user who moves (or picked the wrong zone) gets dashboard buckets in the wrong time zone | A profile-update endpoint |
 | Time zone names must exist in both Node and PostgreSQL | Registration only accepts canonical IANA names (fixed offsets like `+05:00` are rejected because PostgreSQL reads them with the sign reversed), and all 418 of Node's names exist in PostgreSQL 18 today. If Node's time zone data gets ahead of the database's, a brand-new zone could make that user's dashboard fail | Validate against `pg_timezone_names` at registration, or keep the database's time zone data updated |
@@ -218,18 +246,31 @@ A living list, kept up to date as the project develops. Most limitations are del
 | "Needs follow-up" ignores plans | A customer deliberately scheduled for later still appears | Exclude customers with an upcoming reminder once reminders exist |
 | Recent activity only covers interactions and new customers | Edits, status changes, deletions and restores don't appear | An activity log (and status history, above) |
 
+#### Frontend
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| Account details can't be changed in the app | Settings shows name, business, email and time zone read-only, because the API has no endpoint to update them | Profile and password-change endpoints, then edit forms in Settings |
+| The account time zone is detected once, at sign-up | It comes from the browser (or UTC if the browser's zone isn't recognised) and can't be changed afterwards (see `User.timezone` above) | A time zone setting, with the profile endpoint |
+| The customer list filters one stage and one source at a time | The API accepts several of each, but the list's dropdowns pick one | Multi-select filters, like the timeline's type chips |
+| Deleting an interaction is permanent in the app | There's no trash for interactions (see Contact history), so the confirmation says it can't be undone and no Undo is offered | Use the restore endpoint once it exists, and offer Undo as customers do |
+| Logging back in returns to the page you logged out from | After logging out on Settings, the next login opens Settings rather than the dashboard | Don't remember the page on an explicit logout, only when a session expires |
+| Signed-out page loads log one `401` in the browser console | On load the app asks to refresh the session; with no cookie the API answers `401`, which browsers log. Harmless, but looks like an error | A non-secret "has session" cookie to skip the call (needs a backend change) |
+| No dark mode or translations | Light theme only; text is English, though dates and numbers follow the browser's locale | Theme tokens are already in `src/index.css`; add a dark set and an i18n library |
+
 #### Testing
 
 | Limitation | Impact | Possible fix |
 | ---------- | ------ | ------------ |
 | SameSite enforcement in real Safari hasn't been verified | Locally (Windows) Playwright's WebKit ignores SameSite; CI runs WebKit on Linux, which is still not Safari. The Origin check blocks cross-site requests either way | Run the browser tests on macOS (e.g. a `macos-latest` CI job) |
+| The React app isn't tested in a real browser in CI | Frontend tests run in jsdom with a mocked API; the Playwright tests exercise the API's auth and cookie handling through a test page, not the React app. Real-browser checks of the app have been manual | Playwright end-to-end tests of the React app against the real API |
 | Locally, the integration tests and browser tests share the `crm_test` database | They can't run at the same time on one machine (CI runs them in separate jobs with separate databases) | Give the browser tests their own database |
 
 ### Future improvements
 
 #### Next on the roadmap
 
-See the [Development Plan](#development-plan): customer profiles, notes and contact history; reminders and pipeline status; the dashboard (including the overdue and upcoming follow-up metrics, deferred until reminders exist); deployment; and the frontend.
+See the [Development Plan](#development-plan): notes; reminders (with the overdue and upcoming follow-up dashboard metrics) and a pipeline board; account management (profile, password and time zone changes); and deployment.
 
 #### Product ideas
 
