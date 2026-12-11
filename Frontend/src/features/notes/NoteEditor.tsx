@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent, useId, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from 'react';
 import { getErrorMessage } from '../../api/errors.ts';
 import { Button } from '../../components/ui/Button.tsx';
 import { Kbd } from '../../components/ui/Kbd.tsx';
@@ -39,6 +39,9 @@ export function NoteEditor({
   const [text, setText] = useState(initialValue);
   const [error, setError] = useState<string>();
   const errorId = useId();
+  // Set synchronously, unlike the `pending` prop (which only updates on the next render),
+  // so a second submit in the same moment is ignored.
+  const saving = useRef(false);
   const length = normalizeNote(text).length;
   const message = error ?? (serverError ? getErrorMessage(serverError) : undefined);
 
@@ -46,12 +49,15 @@ export function NoteEditor({
     event?.preventDefault();
     const problem = validateNote(text);
     setError(problem);
-    if (problem || pending) return;
+    if (problem || pending || saving.current) return;
+    saving.current = true;
     try {
       await onSubmit(normalizeNote(text));
       if (!onCancel) setText(''); // the composer starts afresh; an edit box closes instead
     } catch {
       // Shown from `serverError`; the text stays so nothing typed is lost.
+    } finally {
+      saving.current = false;
     }
   }
 

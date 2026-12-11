@@ -88,7 +88,15 @@ export function RemindersSummary({ timeZone }: { timeZone: string }) {
               </li>
             ))}
           </ul>
-          {!items ? (
+          {next.isError ? (
+            <div className="p-4">
+              <ErrorState
+                error={next.error}
+                title="Couldn't load your next reminders"
+                onRetry={() => void next.refetch()}
+              />
+            </div>
+          ) : !items ? (
             <div className="space-y-2 p-4" aria-hidden>
               <Skeleton className="h-8" />
               <Skeleton className="h-8" />

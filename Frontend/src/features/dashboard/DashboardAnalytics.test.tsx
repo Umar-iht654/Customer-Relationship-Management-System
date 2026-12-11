@@ -118,6 +118,22 @@ describe('dashboard analytics', () => {
     expect(await within(card).findByText('No interactions in this period')).toBeInTheDocument();
   });
 
+  it("explains when the next reminders can't load, instead of loading forever", async () => {
+    server.use(
+      http.get(apiUrl('/reminders'), () =>
+        HttpResponse.json(
+          { error: { code: 'FORBIDDEN', message: 'Not allowed', requestId: 'r' } },
+          { status: 403 },
+        ),
+      ),
+    );
+    renderApp('/dashboard');
+    const card = await screen.findByRole('region', { name: 'Reminders' });
+    expect(await within(card).findByRole('alert')).toHaveTextContent(
+      "Couldn't load your next reminders",
+    );
+  });
+
   it('summarises reminders, linking each count to its view, with the next to do', async () => {
     renderApp('/dashboard');
     const card = await screen.findByRole('region', { name: 'Reminders' });

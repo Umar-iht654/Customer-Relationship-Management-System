@@ -191,6 +191,22 @@ describe('POST /auth/password', () => {
     await login(app, me.email, DEFAULT_PASSWORD); // still the old password
   });
 
+  it("doesn't count policy mistakes (e.g. a too-short new password) as password guesses", async () => {
+    const me = await registerUser(app);
+    for (let i = 0; i < 6; i += 1) {
+      const res = await changePassword(me, {
+        currentPassword: DEFAULT_PASSWORD,
+        newPassword: 'short',
+      });
+      expect(res.status).toBe(400);
+    }
+    const ok = await changePassword(me, {
+      currentPassword: DEFAULT_PASSWORD,
+      newPassword: NEW_PASSWORD,
+    });
+    expect(ok.status).toBe(200);
+  });
+
   it('limits wrong current-password attempts per account, without counting successes', async () => {
     const me = await registerUser(app);
     const wrong = () =>

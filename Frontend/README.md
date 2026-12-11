@@ -359,9 +359,19 @@ view, each linking to it, and the next few to do, from `/reminders/counts` and `
 
 - **`Dialog`:** a modal. Render it conditionally; it traps focus, closes on Escape, and returns
   focus to where it was. Use `role="alertdialog"` for confirmations, with focus on the safe
-  choice (Cancel). The mobile navigation drawer uses the same `useModal` behaviour.
+  choice (Cancel). The mobile navigation drawer and the command palette use the same `useModal`
+  behaviour.
+- **Stacked modals:** `useModal` keeps a stack of open modals and only the topmost handles
+  Escape and Tab. Opening the command palette over a half-filled form, then pressing Escape,
+  closes just the palette; the form and what was typed stay.
 - **`useToast()`:** short-lived notifications (bottom right), with an optional action such as
-  "Undo". Errors are announced as alerts, everything else politely.
+  "Undo". Errors are announced as alerts, everything else politely. **Alt+N** moves focus to the
+  newest notification (its action, else its close button), so "Undo" is reachable from the
+  keyboard; a focused or hovered notification doesn't time out.
+- **`Menu`:** the panel is portalled to `<body>` and positioned (`position: fixed`) from its
+  trigger, so scrolling or transformed containers (a board column, an animated card) can't clip
+  it. It opens upwards when there's no room below, stays on screen, and closes if the page
+  scrolls under it.
 - **The trash:** moving a customer to the trash is a soft delete, so the confirmation says it can
   be undone, and the notification offers an immediate Undo. Restoring happens from the Trash view
   (`/customers?view=trash`).

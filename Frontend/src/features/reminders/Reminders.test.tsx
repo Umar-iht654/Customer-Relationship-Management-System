@@ -305,6 +305,25 @@ describe('the Reminders page', () => {
     expect(await screen.findByText('Call about pricing')).toBeInTheDocument();
   });
 
+  it('keeps the customer picker usable from the keyboard', async () => {
+    const store = serve([]);
+    const { user } = renderApp('/reminders');
+    await screen.findByText('No follow-ups to do');
+    await user.click(screen.getAllByRole('button', { name: 'Add reminder' })[0]!);
+    const picker = within(dialog()).getByRole('combobox', { name: /Customer/ });
+
+    picker.focus();
+    await user.keyboard('{Escape}{Enter}'); // close the list, then Enter: opens it, no submit
+    expect(within(dialog()).queryByText('Enter what to follow up on')).not.toBeInTheDocument();
+    expect(store.requests).toEqual([]);
+
+    await user.click(await within(dialog()).findByRole('option', { name: /Grace Hopper/ }));
+    const change = within(dialog()).getByRole('button', { name: /^Change customer/ });
+    expect(change).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(within(dialog()).getByRole('combobox', { name: /Customer/ })).toHaveFocus();
+  });
+
   it('edits only what changed', async () => {
     const store = serve(seeded());
     const { user } = renderApp('/reminders');

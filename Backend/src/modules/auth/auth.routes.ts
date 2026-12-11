@@ -14,6 +14,9 @@ function loginAccountKey(req: Request): string {
     : `ip:${clientIpKey(req)}`;
 }
 
+/** For routes behind `authenticate`: one bucket per signed-in user. */
+const userKey = (req: Request) => `user:${req.auth?.userId ?? clientIpKey(req)}`;
+
 /**
  * A factory (not a module-level router) so each app instance gets its own
  * rate-limit counters, which keeps tests independent of each other.
@@ -47,15 +50,22 @@ export function createAuthRouter(): Router {
   });
   const refreshLimiter = createRateLimiter({ windowMs: 15 * MINUTE, limit: 60 });
   // Guessing the current password from a stolen (still signed-in) session: few tries per
-  // account, counting only failures.
+  // account. Only wrong current passwords count (flagged by the controller), not mistakes
+  // with the new password such as one that's too short.
   const passwordChangeLimiter = createRateLimiter({
     windowMs: 15 * MINUTE,
     limit: 5,
     skipSuccessfulRequests: true,
-    keyGenerator: (req) => `user:${req.auth?.userId ?? clientIpKey(req)}`,
+    requestWasSuccessful: (_req, res) => res.locals.wrongCurrentPassword !== true,
+    keyGenerator: userKey,
     message: 'Too many incorrect password attempts, please try again later',
   });
-  const profileLimiter = createRateLimiter({ windowMs: 15 * MINUTE, limit: 30 });
+  // Per account, so people sharing a network don't share the allowance.
+  const profileLimiter = createRateLimiter({
+    windowMs: 15 * MINUTE,
+    limit: 30,
+    keyGenerator: userKey,
+  });
 
   router.post('/register', registerLimiter, authController.register);
   router.post('/login', loginIpLimiter, loginAccountLimiter, authController.login);

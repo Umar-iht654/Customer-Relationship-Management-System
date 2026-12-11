@@ -78,7 +78,15 @@ export const changePassword = handler(
   { body: changePasswordBodySchema },
   async ({ body }, req, res) => {
     const { userId, sessionId } = requireAuth(req);
-    ok(res, await authService.changePassword(userId, sessionId, body));
+    try {
+      ok(res, await authService.changePassword(userId, sessionId, body));
+    } catch (err) {
+      // Tells the rate limiter this was a wrong guess at the current password.
+      if (err instanceof AppError && err.details?.some((d) => d.path === 'body.currentPassword')) {
+        res.locals.wrongCurrentPassword = true;
+      }
+      throw err;
+    }
   },
 );
 

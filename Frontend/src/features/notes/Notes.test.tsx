@@ -167,6 +167,31 @@ describe('customer notes', () => {
     expect(store.requests[0]!.body).toEqual({ content: 'Quick one' });
   });
 
+  it('saves once even if Ctrl+Enter is pressed twice in a row', async () => {
+    const store = serve([]);
+    const { user } = renderApp(PROFILE);
+    await within(await notesSection()).findByText('No notes yet');
+
+    await user.type(composer(), 'Only once');
+    await user.keyboard('{Control>}{Enter}{Enter}{/Control}');
+
+    await waitFor(() => expect(store.requests).toHaveLength(1));
+    expect(await cards()).toHaveLength(1);
+  });
+
+  it('puts focus back on the Edit button after closing the editor', async () => {
+    serve([note({ customerId: GRACE_ID, content: 'Keep me' })]);
+    const { user } = renderApp(PROFILE);
+    const [card] = await cards();
+
+    await user.click(within(card!).getByRole('button', { name: /^Edit note from/ }));
+    await user.keyboard('{Escape}');
+
+    expect(
+      within((await cards())[0]!).getByRole('button', { name: /^Edit note from/ }),
+    ).toHaveFocus();
+  });
+
   it("won't add an empty or over-long note", async () => {
     const store = serve([]);
     const { user } = renderApp(PROFILE);

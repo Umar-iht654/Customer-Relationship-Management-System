@@ -185,7 +185,8 @@ A living list, kept up to date as the project develops. Most limitations are del
 
 | Limitation | Impact | Possible fix |
 | ---------- | ------ | ------------ |
-| No password reset, password change or email verification | A user who forgets their password is locked out; anyone can register with an email they don't own | Email-based reset and verification flows; changing a password should revoke all other sessions |
+| No password reset or email verification | A user who forgets their password is locked out (signed-in users can change theirs in Settings); anyone can register with an email they don't own | Email-based reset and verification flows |
+| A login racing a password change can survive it | A login that checked the old password a moment before the change, and creates its session just after, isn't signed out (a window of milliseconds) | Record a `passwordChangedAt` and reject sessions created from an older password |
 | Registration reveals whether an email already has an account (`409`) | Lets someone check if a given email is registered (rate-limited to 5 sign-ups per hour per IP) | Respond identically either way and send an email instead (needs email verification) |
 | The per-account login limit can be used to lock a user out | Ten deliberate wrong passwords block that account's logins for up to 15 minutes | Add CAPTCHA or progressive delays instead of a hard block; MFA reduces the need for strict limits |
 | Rate-limit counters are stored in memory | Counters reset on restart and are not shared between multiple API instances | Shared store (e.g. Redis) before scaling beyond one instance |

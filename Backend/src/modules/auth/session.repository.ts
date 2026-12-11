@@ -136,20 +136,6 @@ export const sessionRepository = {
     return result.count;
   },
 
-  /** Revokes all the user's sessions except one (the one making the request). */
-  async revokeOthersForUser(
-    userId: string,
-    keepSessionId: string,
-    reason: SessionRevocationReason,
-    now: Date,
-  ): Promise<number> {
-    const result = await prisma.session.updateMany({
-      where: { userId, revokedAt: null, id: { not: keepSessionId } },
-      data: { revokedAt: now, revokedReason: reason },
-    });
-    return result.count;
-  },
-
   /** Housekeeping on login: drop the user's expired and long-revoked sessions (tokens cascade). */
   async deleteStaleForUser(userId: string, now: Date): Promise<void> {
     await prisma.session.deleteMany({

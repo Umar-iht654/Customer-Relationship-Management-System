@@ -1,5 +1,5 @@
 import { NotebookPen, Pencil, StickyNote, Trash2 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Note } from '../../api/types.ts';
 import { ErrorState } from '../../components/feedback/ErrorState.tsx';
 import { Button, IconButton } from '../../components/ui/Button.tsx';
@@ -31,6 +31,8 @@ export function NotesPanel({ customerId, customerName, timeZone }: NotesPanelPro
   const notes = useNotes(customerId);
   const create = useCreateNote(customerId);
   const [editingId, setEditingId] = useState<string | null>(null);
+  // The note whose editor just closed: its Edit button gets focus back.
+  const [returnFocusTo, setReturnFocusTo] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Note | null>(null);
   const items = notes.data?.pages.flatMap((page) => page.data) ?? [];
 
@@ -83,11 +85,18 @@ export function NotesPanel({ customerId, customerName, timeZone }: NotesPanelPro
               {items.map((note, index) => (
                 <li key={note.id} style={stagger(index)} className="animate-rise-in">
                   {editingId === note.id ? (
-                    <EditNote note={note} onDone={() => setEditingId(null)} />
+                    <EditNote
+                      note={note}
+                      onDone={() => {
+                        setEditingId(null);
+                        setReturnFocusTo(note.id);
+                      }}
+                    />
                   ) : (
                     <NoteCard
                       note={note}
                       timeZone={timeZone}
+                      focusEdit={returnFocusTo === note.id}
                       onEdit={() => setEditingId(note.id)}
                       onDelete={() => setDeleting(note)}
                     />
@@ -120,14 +129,21 @@ export function NotesPanel({ customerId, customerName, timeZone }: NotesPanelPro
 function NoteCard({
   note,
   timeZone,
+  focusEdit,
   onEdit,
   onDelete,
 }: {
   note: Note;
   timeZone: string;
+  /** Focus the Edit button on mount (the note's editor has just closed). */
+  focusEdit: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const editButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusEdit) editButton.current?.focus();
+  }, [focusEdit]);
   const long =
     note.content.length > LONG_NOTE_CHARS || note.content.split('\n').length > LONG_NOTE_LINES;
   const [expanded, setExpanded] = useState(false);
@@ -172,7 +188,12 @@ function NoteCard({
           )}
         </p>
         <div className="-my-1 -mr-1.5 flex shrink-0 gap-0.5 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
-          <IconButton size="sm" label={`Edit note from ${created}`} onClick={onEdit}>
+          <IconButton
+            ref={editButton}
+            size="sm"
+            label={`Edit note from ${created}`}
+            onClick={onEdit}
+          >
             <Pencil aria-hidden className="size-3.5" />
           </IconButton>
           <IconButton

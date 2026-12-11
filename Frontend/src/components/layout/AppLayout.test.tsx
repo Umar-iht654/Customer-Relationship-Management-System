@@ -257,3 +257,20 @@ async function findNav() {
   await screen.findAllByRole('navigation', { name: 'Main' });
   return desktopNav();
 }
+
+describe('stacked modals', () => {
+  it('Escape closes only the topmost: the palette over a dialog leaves the dialog (and its edits) open', async () => {
+    const { user } = renderApp('/customers');
+    await user.click((await screen.findAllByRole('button', { name: 'Add customer' }))[0]!);
+    const form = screen.getByRole('dialog', { name: 'Add customer' });
+    await user.type(within(form).getByRole('textbox', { name: /First name/ }), 'Ada');
+
+    await user.keyboard('{Control>}k{/Control}');
+    expect(screen.getByRole('dialog', { name: 'Search and commands' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog', { name: 'Search and commands' })).not.toBeInTheDocument();
+    const still = screen.getByRole('dialog', { name: 'Add customer' });
+    expect(within(still).getByRole('textbox', { name: /First name/ })).toHaveValue('Ada');
+  });
+});

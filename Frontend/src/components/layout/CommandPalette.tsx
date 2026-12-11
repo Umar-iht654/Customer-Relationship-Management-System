@@ -229,7 +229,8 @@ export function CommandPalette({
               <li key={command.id} role="presentation">
                 {header && (
                   <div
-                    role="presentation"
+                    // Decorative here: each option's group is in its accessible description.
+                    aria-hidden
                     className="px-2.5 pt-2.5 pb-1 text-2xs font-medium tracking-wide text-fg-subtle uppercase"
                   >
                     {header}
@@ -239,6 +240,7 @@ export function CommandPalette({
                   id={optionId(index)}
                   role="option"
                   aria-selected={selected}
+                  aria-description={command.group}
                   onMouseMove={() => !selected && setActive(index)}
                   onClick={command.run}
                   className={cn(

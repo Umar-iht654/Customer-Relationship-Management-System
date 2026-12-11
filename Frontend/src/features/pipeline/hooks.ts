@@ -79,8 +79,12 @@ export function useMoveCustomer() {
         title: `${customer.firstName} ${customer.lastName} moved to ${STATUS_LABELS[to]}`,
         action: {
           label: 'Undo',
+          // Undo from wherever the card is now (it may have been moved again since).
           onClick: () =>
-            mutation.mutate({ customer: { ...customer, status: to }, to: customer.status }),
+            mutation.mutate({
+              customer: { ...customer, status: currentStage(queryClient, customer.id) ?? to },
+              to: customer.status,
+            }),
         },
       });
     },
@@ -95,6 +99,19 @@ export function useMoveCustomer() {
     [mutate],
   );
   return move;
+}
+
+/** The column a customer's card is in now, according to the cached board. */
+function currentStage(
+  queryClient: ReturnType<typeof useQueryClient>,
+  customerId: string,
+): CustomerStatus | undefined {
+  for (const [key, column] of queryClient.getQueriesData<Column>({ queryKey: pipelineKeys.all })) {
+    if (column?.pages.some((page) => page.data.some((c) => c.id === customerId))) {
+      return key.at(-1) as CustomerStatus;
+    }
+  }
+  return undefined;
 }
 
 const COLLAPSED_KEY = 'crm.pipeline.collapsed';

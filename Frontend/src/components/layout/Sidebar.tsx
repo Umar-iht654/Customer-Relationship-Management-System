@@ -304,7 +304,7 @@ function WorkspaceMenu({ collapsed }: { collapsed: boolean }) {
       label="Account"
       placement={collapsed ? 'right-start' : 'bottom-start'}
       wrapperClassName={collapsed ? undefined : 'w-full'}
-      className={collapsed ? undefined : 'w-full'}
+      matchTriggerWidth={!collapsed}
       trigger={(props, open) => (
         <button
           {...props}

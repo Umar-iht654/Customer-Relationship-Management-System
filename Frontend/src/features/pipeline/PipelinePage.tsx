@@ -13,7 +13,7 @@ import {
 } from '@dnd-kit/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, SquareKanban, Table2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
 import type { Customer } from '../../api/types.ts';
 import { PageHeader } from '../../components/layout/Page.tsx';
@@ -167,28 +167,28 @@ export function PipelinePage() {
   );
 }
 
-/** "42 customers" (or "3 matching"), summed from the columns already loaded. */
+/** "42 customers" (or "3 matching"), summed from the columns' cached totals. */
 function BoardTotal({ filters }: { filters: BoardFilters }) {
   const queryClient = useQueryClient();
-  const [, rerender] = useState(0);
-  // Re-sum whenever any column's data changes.
-  useEffect(
-    () =>
-      queryClient.getQueryCache().subscribe((event) => {
-        if ((event.query.queryKey as readonly unknown[])[1] === pipelineKeys.all[1])
-          rerender((n) => n + 1);
-      }),
-    [queryClient],
+  // Read from the query cache with useSyncExternalStore: it's built for subscribing to an
+  // outside store, including updates that happen while other components render.
+  const sum = useSyncExternalStore(
+    useCallback((onChange) => queryClient.getQueryCache().subscribe(onChange), [queryClient]),
+    () => {
+      let total = 0;
+      for (const status of STATUSES) {
+        const column = columnTotal(
+          queryClient.getQueryData<{ pages: ColumnPage[]; pageParams: unknown[] }>(
+            pipelineKeys.column(filters, status),
+          ),
+        );
+        if (column === undefined) return -1; // not all loaded yet
+        total += column;
+      }
+      return total;
+    },
   );
-  const totals = STATUSES.map((status) =>
-    columnTotal(
-      queryClient.getQueryData<{ pages: ColumnPage[]; pageParams: unknown[] }>(
-        pipelineKeys.column(filters, status),
-      ),
-    ),
-  );
-  if (totals.some((t) => t === undefined)) return <>Loading…</>;
-  const sum = totals.reduce<number>((a, b) => a + (b ?? 0), 0);
+  if (sum < 0) return <>Loading…</>;
   const filtered = !!(filters.q.trim() || filters.source);
   return (
     <>

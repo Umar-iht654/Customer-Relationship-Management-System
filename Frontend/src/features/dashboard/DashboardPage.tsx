@@ -31,6 +31,8 @@ import {
   useRecentActivity,
 } from './hooks.ts';
 
+const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 /**
  * The dashboard is split by what each number covers: "Overview" and "Pipeline" are all-time
  * figures, "Performance" follows the period picker in its own heading, so the picker only
@@ -237,7 +239,7 @@ export function DashboardPage() {
 
           {/* Follow-ups and activity: below the numbers, or the right-hand rail on 2xl. */}
           <div className="grid min-w-0 content-start gap-4 lg:grid-cols-2 2xl:sticky 2xl:top-[4.75rem] 2xl:col-start-2 2xl:row-start-1 2xl:grid-cols-1 2xl:self-start">
-            <RemindersSummary timeZone={user?.timezone ?? 'UTC'} />
+            <RemindersSummary timeZone={user?.timezone ?? browserTimeZone} />
             {!statsError && <FollowUpList followUps={h?.needsFollowUp} />}
             <ActivityFeed
               items={activity.data}

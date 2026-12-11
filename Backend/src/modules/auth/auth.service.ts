@@ -227,11 +227,10 @@ export const authService = {
       );
     }
 
-    await userRepository.updatePasswordHash(userId, await hashPassword(input.newPassword));
-    const otherSessionsSignedOut = await sessionRepository.revokeOthersForUser(
+    const otherSessionsSignedOut = await userRepository.replacePasswordAndRevokeOtherSessions(
       userId,
+      await hashPassword(input.newPassword),
       currentSessionId,
-      'PASSWORD_CHANGED',
       new Date(),
     );
     logger.info({ userId, otherSessionsSignedOut }, 'Password changed');

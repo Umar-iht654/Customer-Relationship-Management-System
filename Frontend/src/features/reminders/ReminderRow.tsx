@@ -64,8 +64,11 @@ export function ReminderRow({
         role="checkbox"
         aria-checked={completed}
         aria-label={`${completed ? 'Reopen' : 'Complete'}: ${reminder.title}`}
-        disabled={toggle.isPending}
-        onClick={() => toggle.mutate({ reminder, completed: !reminder.completed })}
+        // aria-disabled, not disabled: a disabled button loses keyboard focus mid-save.
+        aria-disabled={toggle.isPending}
+        onClick={() => {
+          if (!toggle.isPending) toggle.mutate({ reminder, completed: !reminder.completed });
+        }}
         className={cn(
           'flex size-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-[background-color,border-color,transform] duration-200 active:scale-90',
           completed

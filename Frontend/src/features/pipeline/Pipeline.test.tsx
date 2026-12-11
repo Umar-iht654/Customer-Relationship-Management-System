@@ -171,6 +171,45 @@ describe('the pipeline board', () => {
     expect(names('Won')).toEqual(['Linus Torvalds']);
   });
 
+  it('reaches Undo from the keyboard with Alt+N, which also stops it timing out', async () => {
+    const store = serve(people());
+    const { user } = renderApp('/pipeline');
+    const grace = await loaded();
+
+    await user.click(within(grace).getByRole('button', { name: 'Actions for Grace Hopper' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Won' }));
+    await waitFor(() => expect(notifications()).toHaveTextContent('moved to Won'));
+
+    await user.keyboard('{Alt>}n{/Alt}');
+    expect(within(notifications()).getByRole('button', { name: 'Undo' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(store.customers[0]!.status).toBe('NEW_LEAD'));
+  });
+
+  it('undoes to the original stage even after the card was moved again', async () => {
+    const store = serve(people());
+    const { user } = renderApp('/pipeline');
+
+    await user.click(
+      within(await loaded()).getByRole('button', { name: 'Actions for Grace Hopper' }),
+    );
+    await user.click(screen.getByRole('menuitem', { name: 'Contacted' }));
+    await waitFor(() => expect(names('Contacted')).toEqual(['Grace Hopper']));
+    const firstUndo = within(notifications()).getAllByRole('button', { name: 'Undo' })[0]!;
+
+    const moved = screen.getByRole('article', { name: 'Grace Hopper' });
+    await user.click(within(moved).getByRole('button', { name: 'Actions for Grace Hopper' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Won' }));
+    await waitFor(() => expect(names('Won')).toContain('Grace Hopper'));
+
+    await user.click(firstUndo); // undo the first move (New lead -> Contacted)
+    await waitFor(() => expect(store.customers[0]!.status).toBe('NEW_LEAD'));
+    await waitFor(() => expect(names('New lead')).toContain('Grace Hopper'));
+    // Shown in one column only, not left behind in Won.
+    expect(names('Won')).toEqual(['Linus Torvalds']);
+    expect(names('Contacted')).toEqual([]);
+  });
+
   it('puts the card back and explains when the API refuses the move', async () => {
     serve(people());
     server.use(

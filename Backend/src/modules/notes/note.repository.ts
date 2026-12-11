@@ -89,7 +89,8 @@ export const noteRepository = {
   async softDelete(userId: string, id: string, now: Date): Promise<boolean> {
     const result = await prisma.note.updateMany({
       where: { ...visible(userId), id },
-      // Leave updatedAt alone: deleting isn't editing.
+      // Prisma's @updatedAt also bumps updatedAt here. Harmless today (deleted notes are
+      // never shown, and there's no restore); a future restore must not read it as an edit.
       data: { deletedAt: now },
     });
     return result.count === 1;

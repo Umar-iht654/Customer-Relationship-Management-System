@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
-import { type KeyboardEvent, useEffect, useId, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import type { Customer } from '../../api/types.ts';
 import type { ControlProps } from '../../components/ui/fields.tsx';
 import { Avatar } from '../../components/ui/Avatar.tsx';
@@ -27,6 +27,15 @@ export function CustomerPicker({ value, onChange, id, ...aria }: CustomerPickerP
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const changeButton = useRef<HTMLButtonElement>(null);
+  // What to focus after the next render, as picking / changing swaps the input and the chip.
+  const focusNext = useRef<'change' | 'input' | null>(null);
+  useEffect(() => {
+    if (focusNext.current === 'change') changeButton.current?.focus();
+    if (focusNext.current === 'input') input.current?.focus();
+    focusNext.current = null;
+  });
 
   useEffect(() => {
     const timer = setTimeout(() => setQuery(text.trim()), SEARCH_DELAY_MS);
@@ -50,6 +59,7 @@ export function CustomerPicker({ value, onChange, id, ...aria }: CustomerPickerP
   const optionId = (i: number) => `${listId}-${i}`;
 
   const pick = (customer: Customer) => {
+    focusNext.current = 'change';
     onChange(toPicked(customer));
     setOpen(false);
     setText('');
@@ -65,7 +75,11 @@ export function CustomerPicker({ value, onChange, id, ...aria }: CustomerPickerP
         </span>
         <button
           type="button"
-          onClick={() => onChange(null)}
+          ref={changeButton}
+          onClick={() => {
+            focusNext.current = 'input';
+            onChange(null);
+          }}
           aria-label={`Change customer (${value.name})`}
           className="flex size-6 items-center justify-center rounded-md text-fg-subtle hover:bg-surface-muted hover:text-fg"
         >
@@ -77,6 +91,7 @@ export function CustomerPicker({ value, onChange, id, ...aria }: CustomerPickerP
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (!open && (event.key === 'ArrowDown' || event.key === 'Enter')) {
+      event.preventDefault(); // Enter here means "show the list", not "submit the form"
       setOpen(true);
       return;
     }
@@ -104,6 +119,7 @@ export function CustomerPicker({ value, onChange, id, ...aria }: CustomerPickerP
         <Search aria-hidden className="size-3.5" />
       </span>
       <input
+        ref={input}
         {...aria}
         id={id}
         role="combobox"

@@ -7,9 +7,11 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, type LinkProps } from 'react-router';
 import { cn } from '../../lib/cn.ts';
 
@@ -33,18 +35,53 @@ interface MenuProps {
   children: ReactNode;
   /** Where the menu opens, relative to the trigger. */
   placement?: 'bottom-start' | 'bottom-end' | 'right-start' | 'top-start';
+  /** Make the panel as wide as the trigger (e.g. a full-width account switcher). */
+  matchTriggerWidth?: boolean;
   /** Classes for the menu panel. */
   className?: string;
-  /** Classes for the element wrapping trigger and panel (e.g. `w-full`). */
+  /** Classes for the element wrapping the trigger (e.g. `w-full`). */
   wrapperClassName?: string;
 }
 
-const PLACEMENTS = {
-  'bottom-start': 'top-full left-0 mt-1',
-  'bottom-end': 'top-full right-0 mt-1',
-  'right-start': 'top-0 left-full ml-2',
-  'top-start': 'bottom-full left-0 mb-1',
-};
+const GAP = 4;
+const EDGE = 8; // keep this far from the window's edges
+
+/**
+ * Where the panel goes, in viewport coordinates. The panel is `position: fixed`, so no
+ * scrolling container (a board column, the sidebar) can clip it. A "bottom" placement opens
+ * upwards when there isn't room below but there is above; everything is kept on screen.
+ */
+function placePanel(
+  trigger: DOMRect,
+  panel: { width: number; height: number },
+  placement: NonNullable<MenuProps['placement']>,
+): { top: number; left: number } {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  let top: number;
+  let left: number;
+  if (placement === 'right-start') {
+    top = trigger.top;
+    left = trigger.right + 2 * GAP;
+  } else {
+    const below = trigger.bottom + GAP;
+    const above = trigger.top - GAP - panel.height;
+    const fitsBelow = below + panel.height <= vh - EDGE;
+    top =
+      placement === 'top-start'
+        ? above >= EDGE
+          ? above
+          : below
+        : fitsBelow || above < EDGE
+          ? below
+          : above;
+    left = placement === 'bottom-end' ? trigger.right - panel.width : trigger.left;
+  }
+  return {
+    top: Math.max(EDGE, Math.min(top, vh - EDGE - panel.height)),
+    left: Math.max(EDGE, Math.min(left, vw - EDGE - panel.width)),
+  };
+}
 
 const ITEM_SELECTOR = '[role="menuitem"]:not([aria-disabled="true"])';
 
@@ -58,10 +95,12 @@ export function Menu({
   label,
   children,
   placement = 'bottom-start',
+  matchTriggerWidth = false,
   className,
   wrapperClassName,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<{ top: number; left: number; width?: number }>();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -74,6 +113,33 @@ export function Menu({
     if (restoreFocus) triggerRef.current?.focus();
   };
 
+  // Position the panel next to its trigger before it paints (so it never flickers).
+  useLayoutEffect(() => {
+    if (!open) return; // closed: nothing rendered (reopening is placed again before paint)
+    const trigger = triggerRef.current?.getBoundingClientRect();
+    const panel = menuRef.current;
+    if (!trigger || !panel) return;
+    const width = matchTriggerWidth ? trigger.width : undefined;
+    const size = { width: width ?? panel.offsetWidth, height: panel.offsetHeight };
+    setPosition({ ...placePanel(trigger, size, placement), width });
+  }, [open, placement, matchTriggerWidth]);
+
+  // The panel is fixed in the window, so it would drift from its trigger if anything
+  // scrolled or resized underneath it: close instead, as native menus do.
+  useEffect(() => {
+    if (!open) return;
+    const onMove = (event: Event) => {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
+      setOpen(false);
+    };
+    window.addEventListener('scroll', onMove, true);
+    window.addEventListener('resize', onMove);
+    return () => {
+      window.removeEventListener('scroll', onMove, true);
+      window.removeEventListener('resize', onMove);
+    };
+  }, [open]);
+
   // Focus an item once the menu has rendered.
   useEffect(() => {
     if (!open) return;
@@ -85,7 +151,11 @@ export function Menu({
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      // The panel is portalled out of the wrapper, so check both.
+      if (!wrapperRef.current?.contains(target) && !menuRef.current?.contains(target)) {
+        setOpen(false);
+      }
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
@@ -152,24 +222,32 @@ export function Menu({
         },
         open,
       )}
-      {open && (
-        <MenuContext value={{ close }}>
-          <div
-            ref={menuRef}
-            id={menuId}
-            role="menu"
-            aria-label={label}
-            onKeyDown={onMenuKeyDown}
-            className={cn(
-              'animate-pop-in absolute z-50 min-w-56 rounded-lg bg-surface p-1 shadow-popover',
-              PLACEMENTS[placement],
-              className,
-            )}
-          >
-            {children}
-          </div>
-        </MenuContext>
-      )}
+      {open &&
+        // Portalled to <body>: a transformed or scrolling ancestor (an animated card in a
+        // board column) would otherwise clip it or become its positioning container.
+        createPortal(
+          <MenuContext value={{ close }}>
+            <div
+              ref={menuRef}
+              id={menuId}
+              role="menu"
+              aria-label={label}
+              onKeyDown={onMenuKeyDown}
+              style={
+                position
+                  ? { top: position.top, left: position.left, width: position.width }
+                  : { top: 0, left: 0, visibility: 'hidden' } // measured, then placed
+              }
+              className={cn(
+                'animate-pop-in fixed z-50 min-w-56 rounded-lg bg-surface p-1 shadow-popover',
+                className,
+              )}
+            >
+              {children}
+            </div>
+          </MenuContext>,
+          document.body,
+        )}
     </div>
   );
 }
