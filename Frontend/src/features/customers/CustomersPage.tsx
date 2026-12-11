@@ -1,4 +1,5 @@
-import { Plus, SearchX, Trash2, Users } from 'lucide-react';
+import { Plus, SearchX, SquareKanban, Trash2, Users } from 'lucide-react';
+import { Link } from 'react-router';
 import { useState } from 'react';
 import type { Customer } from '../../api/types.ts';
 import { ErrorState } from '../../components/feedback/ErrorState.tsx';
@@ -54,7 +55,20 @@ export function CustomersPage() {
         title="Customers"
         icon={<Users aria-hidden />}
         description={describe(customers.data?.meta.total, isTrash, isFiltered)}
-        actions={!isTrash && addButton}
+        actions={
+          !isTrash && (
+            <>
+              <Link
+                to="/pipeline"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+              >
+                <SquareKanban aria-hidden className="size-3.5" />
+                Board view
+              </Link>
+              {addButton}
+            </>
+          )
+        }
       />
 
       <CustomerToolbar

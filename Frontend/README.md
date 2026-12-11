@@ -52,7 +52,7 @@ src/
     types.ts             Readable aliases for the generated types (User, Customer, ...)
     schema.gen.ts        Generated from the OpenAPI document: don't edit
   features/<feature>/    One folder per feature (auth, customers, contact-history, notes,
-                         reminders, dashboard, settings, landing):
+                         reminders, pipeline, dashboard, settings, landing):
     api.ts               Query keys and API calls
     hooks.ts             TanStack Query hooks used by components
     *Page.tsx            Route components; components/ for feature-only pieces
@@ -303,6 +303,34 @@ customer's profile, between Details and Notes.
 - **Data:** every reminder change invalidates `reminderKeys.all` (lists, counts, the profile panel,
   the sidebar badge); moving a customer to or from the trash does too. Completing shows a
   notification with **Undo**; deleting asks first and can't be undone.
+
+### Pipeline board
+
+`/pipeline` (`features/pipeline`) shows the sales pipeline as a Kanban board: a column per
+stage, in pipeline order, and a card per customer. It's also linked from the Customers page
+("Board view") and back ("Table view").
+
+- **Moving a card** changes the customer's stage through the existing API
+  (`PATCH /customers/:id { status }`); there's no board-specific endpoint. Drag it with a mouse or
+  finger (it starts after 6px of movement, so a click still opens the profile or the menu), from
+  the keyboard (focus the card's grip, Space to pick up, ←/→ to change column, Space to drop,
+  Escape to cancel), or choose a stage from the card's ⋯ menu.
+- **Drag and drop** uses `@dnd-kit/core`. `dnd.ts` has a keyboard coordinate getter that jumps a
+  card a whole column at a time (the default nudges 25px), and screen-reader announcements
+  ("Picked up Grace Hopper, in New lead", "… moved to Won").
+- **Data:** each column is its own infinite query (`useColumn`, 25 cards per page, most recently
+  updated first, "Load more"); the count is the API's `meta.total`. Columns are cached under
+  `customers/board` (so `invalidateCustomerData` refreshes them) but apart from
+  `customers/list`, whose updaters expect single pages.
+- **Optimistic moves:** `useMoveCustomer` moves the card between the cached columns at once
+  (`boardCache.ts`, with counts kept in step), shows a notification with **Undo**, puts the card
+  back and explains if the API refuses, and refreshes every customer view and statistic after.
+- **Filters:** search and source narrow every column and are kept in the URL
+  (`/pipeline?q=…&source=WEBSITE`). Columns can be collapsed to a strip (still a drop target);
+  which are collapsed is remembered in localStorage.
+- **Layout:** columns share the width on large screens and scroll sideways when they don't fit
+  (snapping column by column on phones). The board and its columns are `relative`, so visually
+  hidden text inside them can't widen the page while it scrolls.
 
 ### Dialogs and notifications
 

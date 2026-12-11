@@ -26,12 +26,9 @@ Built:
 * **Notes** — keep important information about a customer (preferences, key contacts, account details) on their profile, separate from the contact history; add, edit and delete multiline notes, with creation dates and an "edited" marker.
 * **Follow-up reminders** — schedule follow-ups on customers; a Reminders page with overdue, due-today, upcoming and completed views (in your own time zone), a due count in the navigation, and each customer's reminders on their profile; add, edit, complete (with undo) and delete them.
 * **Sales pipeline stages** — move customers through New Lead, Contacted, Interested, Proposal Sent, Won and Lost from the list or their profile.
+* **Pipeline board** — a Kanban view of the six stages: drag customer cards between columns (with a mouse, touch or the keyboard, or a card's menu) to change their stage, with undo; columns show live counts and can be collapsed, and the board can be searched and filtered by source.
 * **Dashboard** — customer totals, win rate, open pipeline, new customers and interactions over time, stage and source breakdowns, customers needing follow-up, and recent activity.
 * **Authentication** — sign up, log in, sessions on several devices, and signing out one or all of them; every user sees only their own data.
-
-Planned:
-
-* **Pipeline board** — a drag-and-drop view of the stages.
 
 ---
 
@@ -65,7 +62,7 @@ Planned:
 * ✅ Customer profile, with contact history, notes and reminders
 * ✅ Reminders
 * ✅ Settings (account details and active sessions)
-* Pipeline board (planned)
+* ✅ Pipeline board
 
 ---
 
@@ -162,7 +159,7 @@ Two GitHub Actions workflows run on pull requests and pushes to `main`:
 6. Add follow-up reminders and pipeline status updates.
    * ✅ Pipeline stage changes from the customer list and profile.
    * ✅ Reminders: create, edit, complete/reopen and soft-delete follow-ups; overdue / today / upcoming / completed views in the account time zone, counts, a Reminders page and a profile panel.
-   * A pipeline board.
+   * ✅ Pipeline board: a Kanban page with draggable customer cards (mouse, touch and keyboard) that change stage through the existing API, with optimistic moves, undo and rollback on failure.
 7. ✅ Build the dashboard with CRM statistics (customer totals and win rate, status and source breakdowns, new-customer and interaction trends in the user's time zone, most-contacted customers, customers needing follow-up, recent activity). Reminder metrics follow with the reminders feature.
 8. ✅ Build the frontend: TypeScript React app with a typed API client generated from the OpenAPI document, responsive layout, dashboard, customer management, profiles and contact history, sign up and log in, and settings.
 9. Deploy the project.
@@ -266,6 +263,7 @@ A living list, kept up to date as the project develops. Most limitations are del
 | Deleting an interaction is permanent in the app | There's no trash for interactions (see Contact history), so the confirmation says it can't be undone and no Undo is offered | Use the restore endpoint once it exists, and offer Undo as customers do |
 | Logging back in returns to the page you logged out from | After logging out on Settings, the next login opens Settings rather than the dashboard | Don't remember the page on an explicit logout, only when a session expires |
 | Signed-out page loads log one `401` in the browser console | On load the app asks to refresh the session; with no cookie the API answers `401`, which browsers log. Harmless, but looks like an error | A non-secret "has session" cookie to skip the call (needs a backend change) |
+| The pipeline board has no manual order within a stage | Cards are ordered by most recently updated; dragging changes a customer's stage, not their position in the column | A position column (fractional ranking) if hand-arranging deals is needed |
 | No dark mode or translations | Light theme only; text is English, though dates and numbers follow the browser's locale | Theme tokens are already in `src/index.css`; add a dark set and an i18n library |
 
 #### Testing
@@ -280,11 +278,10 @@ A living list, kept up to date as the project develops. Most limitations are del
 
 #### Next on the roadmap
 
-See the [Development Plan](#development-plan): reminder metrics on the dashboard, and a pipeline board; account management (profile, password and time zone changes); and deployment.
+See the [Development Plan](#development-plan): reminder metrics on the dashboard; account management (profile, password and time zone changes); and deployment.
 
 #### Product ideas
 
-* Drag-and-drop sales pipeline
 * Email and push notifications for reminders: a scheduled job that notifies users when a follow-up falls due
 * Calendar view
 * CSV import/export

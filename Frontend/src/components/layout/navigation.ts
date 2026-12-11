@@ -1,4 +1,12 @@
-import { BellRing, LayoutGrid, type LucideIcon, Settings, Trash2, Users } from 'lucide-react';
+import {
+  BellRing,
+  LayoutGrid,
+  type LucideIcon,
+  Settings,
+  SquareKanban,
+  Trash2,
+  Users,
+} from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -10,6 +18,7 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
   { to: '/customers', label: 'Customers', icon: Users },
+  { to: '/pipeline', label: 'Pipeline', icon: SquareKanban },
   { to: '/reminders', label: 'Reminders', icon: BellRing },
 ];
 
