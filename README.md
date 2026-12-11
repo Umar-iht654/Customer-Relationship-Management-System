@@ -24,13 +24,13 @@ Built:
 * **Customer profiles** — details, contact links, pipeline stage, notes and the full contact history in one place.
 * **Contact history** — record, edit and delete calls, emails, meetings and messages on a timeline filtered by type and date.
 * **Notes** — keep important information about a customer (preferences, key contacts, account details) on their profile, separate from the contact history; add, edit and delete multiline notes, with creation dates and an "edited" marker.
+* **Follow-up reminders** — schedule follow-ups on customers; a Reminders page with overdue, due-today, upcoming and completed views (in your own time zone), a due count in the navigation, and each customer's reminders on their profile; add, edit, complete (with undo) and delete them.
 * **Sales pipeline stages** — move customers through New Lead, Contacted, Interested, Proposal Sent, Won and Lost from the list or their profile.
 * **Dashboard** — customer totals, win rate, open pipeline, new customers and interactions over time, stage and source breakdowns, customers needing follow-up, and recent activity.
 * **Authentication** — sign up, log in, sessions on several devices, and signing out one or all of them; every user sees only their own data.
 
 Planned:
 
-* **Follow-up reminders** — schedule and track upcoming or overdue follow-ups.
 * **Pipeline board** — a drag-and-drop view of the stages.
 
 ---
@@ -62,10 +62,10 @@ Planned:
 * ✅ Log in and sign up
 * ✅ Dashboard
 * ✅ Customers (with the trash, and add/edit forms)
-* ✅ Customer profile, with contact history
+* ✅ Customer profile, with contact history, notes and reminders
+* ✅ Reminders
 * ✅ Settings (account details and active sessions)
 * Pipeline board (planned)
-* Reminders (planned)
 
 ---
 
@@ -161,7 +161,8 @@ Two GitHub Actions workflows run on pull requests and pushes to `main`:
    * ✅ Notes: add, edit and delete multiline notes on a customer's profile, newest first with cursor paging, creation dates and an "edited" marker; separate from contact history.
 6. Add follow-up reminders and pipeline status updates.
    * ✅ Pipeline stage changes from the customer list and profile.
-   * Reminders, and a pipeline board.
+   * ✅ Reminders: create, edit, complete/reopen and soft-delete follow-ups; overdue / today / upcoming / completed views in the account time zone, counts, a Reminders page and a profile panel.
+   * A pipeline board.
 7. ✅ Build the dashboard with CRM statistics (customer totals and win rate, status and source breakdowns, new-customer and interaction trends in the user's time zone, most-contacted customers, customers needing follow-up, recent activity). Reminder metrics follow with the reminders feature.
 8. ✅ Build the frontend: TypeScript React app with a typed API client generated from the OpenAPI document, responsive layout, dashboard, customer management, profiles and contact history, sign up and log in, and settings.
 9. Deploy the project.
@@ -244,9 +245,16 @@ A living list, kept up to date as the project develops. Most limitations are del
 | ---------- | ------ | ------------ |
 | Computed live on every request | Fast at small-business scale (under ~40 ms per query for an account with 100k interactions), but cost grows with account size and every page load recomputes | Short-lived caching, or pre-aggregated daily counts |
 | Comparisons use a partial current period | `30d` includes today so far but compares with 30 complete days, which slightly understates current activity early in the day | Compare like-for-like (same time of day), or mark the current bucket as partial in the UI |
-| No reminder metrics | Overdue and upcoming follow-ups aren't shown | Add with the reminders feature |
-| "Needs follow-up" ignores plans | A customer deliberately scheduled for later still appears | Exclude customers with an upcoming reminder once reminders exist |
+| No reminder metrics | Overdue and upcoming follow-ups aren't on the dashboard (they're on the Reminders page and in the navigation badge) | Add a reminders card using `GET /reminders/counts` |
+| "Needs follow-up" ignores plans | A customer with an upcoming reminder still appears as gone quiet | Exclude customers with an open reminder |
 | Recent activity only covers interactions and new customers | Edits, status changes, deletions and restores don't appear | An activity log (and status history, above) |
+
+#### Reminders
+
+| Limitation | Impact | Possible fix |
+| ---------- | ------ | ------------ |
+| No completion time | Completed reminders are ordered by due date, not when they were done | Add a `completedAt` column |
+| No repeats | A recurring follow-up has to be re-added each time | A recurrence rule, creating the next reminder on completion |
 
 #### Frontend
 
@@ -272,12 +280,12 @@ A living list, kept up to date as the project develops. Most limitations are del
 
 #### Next on the roadmap
 
-See the [Development Plan](#development-plan): notes; reminders (with the overdue and upcoming follow-up dashboard metrics) and a pipeline board; account management (profile, password and time zone changes); and deployment.
+See the [Development Plan](#development-plan): reminder metrics on the dashboard, and a pipeline board; account management (profile, password and time zone changes); and deployment.
 
 #### Product ideas
 
 * Drag-and-drop sales pipeline
-* Email reminders
+* Email and push notifications for reminders: a scheduled job that notifies users when a follow-up falls due
 * Calendar view
 * CSV import/export
 * Advanced analytics

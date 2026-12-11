@@ -24,6 +24,7 @@ import { formatDate, formatRelativeTime } from '../../lib/format.ts';
 import { useSession } from '../auth/hooks.ts';
 import { ContactTimeline } from '../contact-history/ContactTimeline.tsx';
 import { NotesPanel } from '../notes/NotesPanel.tsx';
+import { CustomerReminders } from '../reminders/CustomerReminders.tsx';
 import { CustomerFormDialog } from './CustomerFormDialog.tsx';
 import { DeleteCustomerDialog } from './DeleteCustomerDialog.tsx';
 import { useCustomer } from './hooks.ts';
@@ -114,6 +115,10 @@ export function CustomerProfilePage() {
           {data ? (
             <div className="space-y-8">
               <DetailsPanel customer={data} timeZone={timeZone} />
+              <CustomerReminders
+                customer={{ id: data.id, name: name!, company: data.company }}
+                timeZone={timeZone}
+              />
               <NotesPanel customerId={data.id} customerName={name!} timeZone={timeZone} />
             </div>
           ) : (

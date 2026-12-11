@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { CornerDownLeft, type LucideIcon, Plus, Search } from 'lucide-react';
+import { BellPlus, CornerDownLeft, type LucideIcon, Plus, Search } from 'lucide-react';
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -38,6 +38,7 @@ interface Command {
 interface CommandPaletteProps {
   onClose: () => void;
   onCreateCustomer: () => void;
+  onCreateReminder: () => void;
 }
 
 /**
@@ -45,7 +46,11 @@ interface CommandPaletteProps {
  * adding a customer, or find a customer by name, company, email or phone.
  * A combobox with a listbox of results, driven by the arrow keys and Enter.
  */
-export function CommandPalette({ onClose, onCreateCustomer }: CommandPaletteProps) {
+export function CommandPalette({
+  onClose,
+  onCreateCustomer,
+  onCreateReminder,
+}: CommandPaletteProps) {
   const navigate = useNavigate();
   const panel = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -90,6 +95,17 @@ export function CommandPalette({ onClose, onCreateCustomer }: CommandPaletteProp
         run: () => {
           onClose();
           onCreateCustomer();
+        },
+      },
+      {
+        id: 'create-reminder',
+        group: 'Actions',
+        label: 'Add reminder',
+        keywords: 'follow up follow-up task todo due remind',
+        icon: BellPlus,
+        run: () => {
+          onClose();
+          onCreateReminder();
         },
       },
       ...[...NAV_ITEMS, TRASH_ITEM, SETTINGS_ITEM].map<Command>((item) => ({

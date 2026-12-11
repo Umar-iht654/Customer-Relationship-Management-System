@@ -1,4 +1,4 @@
-import { LayoutGrid, type LucideIcon, Settings, Trash2, Users } from 'lucide-react';
+import { BellRing, LayoutGrid, type LucideIcon, Settings, Trash2, Users } from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -10,6 +10,7 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
   { to: '/customers', label: 'Customers', icon: Users },
+  { to: '/reminders', label: 'Reminders', icon: BellRing },
 ];
 
 export const TRASH_ITEM: NavItem = { to: '/customers?view=trash', label: 'Trash', icon: Trash2 };

@@ -34,6 +34,12 @@ export const defaultHandlers = [
   http.get(apiUrl('/dashboard/contact-history'), () => HttpResponse.json({ data: contactStats() })),
   http.get(apiUrl('/dashboard/activity'), () => HttpResponse.json({ data: [] })),
   http.get(apiUrl('/auth/sessions'), () => HttpResponse.json({ data: [session()] })),
+  http.get(apiUrl('/reminders'), () =>
+    HttpResponse.json({ data: [], meta: { limit: 25, hasMore: false, nextCursor: null } }),
+  ),
+  http.get(apiUrl('/reminders/counts'), () =>
+    HttpResponse.json({ data: { overdue: 0, today: 0, upcoming: 0, open: 0, completed: 0 } }),
+  ),
   http.get(apiUrl('/customers/:customerId/notes'), () =>
     HttpResponse.json({ data: [], meta: { limit: 10, hasMore: false, nextCursor: null } }),
   ),

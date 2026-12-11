@@ -12,6 +12,7 @@ import type { CustomerStatus } from '../../api/types.ts';
 import { useLogout, useSession } from '../../features/auth/hooks.ts';
 import { STATUS_DOT, STATUS_LABELS, STATUSES } from '../../features/customers/labels.ts';
 import { useCustomerStats } from '../../features/dashboard/hooks.ts';
+import { useReminderCounts } from '../../features/reminders/hooks.ts';
 import { cn } from '../../lib/cn.ts';
 import { formatNumber } from '../../lib/format.ts';
 import { MOD_KEY } from '../../lib/platform.ts';
@@ -47,6 +48,13 @@ export function Sidebar({
   const onCustomers = location.pathname.startsWith('/customers');
   const isTrash = onCustomers && params.get('view') === 'trash';
   const stageFilter = onCustomers && !isTrash ? params.get('status') : null;
+
+  const reminders = useReminderCounts();
+  const due = reminders.data ? reminders.data.overdue + reminders.data.today : 0;
+  const badgeFor = (item: NavItem) =>
+    item.to === '/reminders' && due > 0
+      ? { count: due, urgent: (reminders.data?.overdue ?? 0) > 0, label: `${due} due` }
+      : undefined;
 
   const isActive = (item: NavItem) => {
     if (item === TRASH_ITEM) return isTrash;
@@ -106,7 +114,12 @@ export function Sidebar({
         <ul className="space-y-px">
           {NAV_ITEMS.map((item) => (
             <li key={item.to}>
-              <SidebarLink item={item} active={isActive(item)} collapsed={collapsed} />
+              <SidebarLink
+                item={item}
+                active={isActive(item)}
+                collapsed={collapsed}
+                badge={badgeFor(item)}
+              />
             </li>
           ))}
         </ul>
@@ -172,23 +185,57 @@ function ItemLabel({ collapsed, children }: { collapsed: boolean; children: stri
   );
 }
 
+interface Badge {
+  count: number;
+  /** Something is overdue: shown in the danger colour. */
+  urgent: boolean;
+  /** Added to the link's name, e.g. "3 due". */
+  label: string;
+}
+
 function SidebarLink({
   item: { to, label, icon: Icon },
   active,
   collapsed,
+  badge,
 }: {
   item: NavItem;
   active: boolean;
   collapsed: boolean;
+  badge?: Badge | undefined;
 }) {
   return (
     <Link
       to={to}
       aria-current={active ? 'page' : undefined}
+      aria-label={badge ? `${label}, ${badge.label}` : undefined}
       className={cn(itemClass(active), collapsed ? 'justify-center' : 'px-2')}
     >
-      <Icon aria-hidden className={cn('size-4 shrink-0', active ? 'text-fg' : 'text-fg-subtle')} />
+      <span className="relative shrink-0">
+        <Icon aria-hidden className={cn('size-4', active ? 'text-fg' : 'text-fg-subtle')} />
+        {badge && collapsed && (
+          <span
+            aria-hidden
+            className={cn(
+              'absolute -top-1 -right-1 size-2 rounded-full ring-2 ring-surface-subtle',
+              badge.urgent ? 'bg-danger' : 'bg-warning',
+            )}
+          />
+        )}
+      </span>
       <ItemLabel collapsed={collapsed}>{label}</ItemLabel>
+      {badge && !collapsed && (
+        <span
+          aria-hidden
+          key={badge.count}
+          className={cn(
+            'animate-value-in ml-auto rounded-full px-1.5 text-2xs font-semibold tabular-nums',
+            badge.urgent ? 'bg-danger-soft text-danger' : 'bg-warning-soft text-warning',
+          )}
+        >
+          {badge.count}
+        </span>
+      )}
     </Link>
   );
 }

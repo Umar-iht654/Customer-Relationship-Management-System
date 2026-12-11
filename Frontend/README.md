@@ -52,7 +52,7 @@ src/
     types.ts             Readable aliases for the generated types (User, Customer, ...)
     schema.gen.ts        Generated from the OpenAPI document: don't edit
   features/<feature>/    One folder per feature (auth, customers, contact-history, notes,
-                         dashboard, settings, landing):
+                         reminders, dashboard, settings, landing):
     api.ts               Query keys and API calls
     hooks.ts             TanStack Query hooks used by components
     *Page.tsx            Route components; components/ for feature-only pieces
@@ -278,6 +278,31 @@ information about the customer, kept apart from the timeline of interactions.
   once changed, "Edited …" with the exact time on hover. Long notes start collapsed with
   "Show more".
 - **Deleting** asks first and can't be undone (the API has no restore for notes).
+
+### Reminders
+
+Follow-up reminders (`features/reminders`) have their own page (`/reminders`) and a panel on each
+customer's profile, between Details and Notes.
+
+- **Reminders page:** a full-width list with tabs for All open, Overdue, Today, Upcoming and
+  Completed, each with its count; the tab is kept in the URL (`?view=overdue`). "All open" groups
+  the reminders under Overdue / Due today / Upcoming headings. Each row has a round checkbox to
+  complete it, the title, the customer (linked) and when it's due, coloured by urgency.
+- **Profile panel:** the customer's open reminders, soonest first, and their completed ones behind a
+  "Completed (n)" toggle. "Add reminder" there doesn't ask who it's for.
+- **Navigation:** Reminders in the sidebar shows how many are due (overdue + today), red when
+  something is overdue; the command palette has "Add reminder" and "Go to Reminders".
+- **Adding and editing:** `ReminderFormDialog` asks what to follow up on, for whom (a searchable
+  `CustomerPicker` combobox, unless the customer is known) and when: a date and time in the account
+  time zone, with quick picks (Tomorrow, Next Monday, In a week, all at 9am). `reminderForm.ts`
+  mirrors the API's rules and sends only changed fields on edit.
+- **Time:** `reminderTime.ts` decides a reminder's status exactly as the API's views do (in the
+  account time zone) and writes due dates as "Today, 4:00 PM", "Tomorrow, 9:00 AM" or
+  "Mon, 22 Jun, 9:00 AM". Lists and counts refetch every few minutes, and `useNow` re-renders the
+  labels each minute, so a reminder moves from "today" to "overdue" without a reload.
+- **Data:** every reminder change invalidates `reminderKeys.all` (lists, counts, the profile panel,
+  the sidebar badge); moving a customer to or from the trash does too. Completing shows a
+  notification with **Undo**; deleting asks first and can't be undone.
 
 ### Dialogs and notifications
 

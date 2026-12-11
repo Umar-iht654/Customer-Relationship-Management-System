@@ -1,6 +1,7 @@
 import { Menu, Search, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
+import { useSession } from '../../features/auth/hooks.ts';
 import { cn } from '../../lib/cn.ts';
 import { useModal } from '../ui/useModal.ts';
 import { BrandMark } from './BrandMark.tsx';
@@ -8,10 +9,15 @@ import { CommandPalette } from './CommandPalette.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { useSidebarCollapsed } from './useSidebarCollapsed.ts';
 
-// The customer form is only needed when "Add customer" is picked from the command palette.
+// These forms are only needed when "Add customer" / "Add reminder" is picked from the
+// command palette.
 const CustomerFormDialog = lazy(async () => ({
   default: (await import('../../features/customers/CustomerFormDialog.tsx')).CustomerFormDialog,
 }));
+const ReminderFormDialog = lazy(async () => ({
+  default: (await import('../../features/reminders/ReminderFormDialog.tsx')).ReminderFormDialog,
+}));
+const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /**
  * Shell for signed-in pages. From the `lg` breakpoint a light sidebar sits on the left and
@@ -23,6 +29,8 @@ export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [creatingCustomer, setCreatingCustomer] = useState(false);
+  const [creatingReminder, setCreatingReminder] = useState(false);
+  const timeZone = useSession().data?.timezone ?? browserTimeZone;
   const { pathname, search } = useLocation();
   const menuButton = useRef<HTMLButtonElement>(null);
 
@@ -113,12 +121,19 @@ export function AppLayout() {
         <CommandPalette
           onClose={() => setPaletteOpen(false)}
           onCreateCustomer={() => setCreatingCustomer(true)}
+          onCreateReminder={() => setCreatingReminder(true)}
         />
       )}
 
       {creatingCustomer && (
         <Suspense fallback={null}>
           <CustomerFormDialog onClose={() => setCreatingCustomer(false)} />
+        </Suspense>
+      )}
+
+      {creatingReminder && (
+        <Suspense fallback={null}>
+          <ReminderFormDialog timeZone={timeZone} onClose={() => setCreatingReminder(false)} />
         </Suspense>
       )}
     </div>

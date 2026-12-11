@@ -71,3 +71,13 @@ export function createTestNote(
     },
   });
 }
+
+export function createTestReminder(
+  userId: string,
+  customerId: string,
+  overrides: Partial<Prisma.ReminderUncheckedCreateInput> = {},
+) {
+  return prisma.reminder.create({
+    data: { userId, customerId, title: 'Follow up', dueDate: new Date(), ...overrides },
+  });
+}

@@ -40,6 +40,12 @@ export type Note = Schemas['Note'];
 export type CreateNoteRequest = Schemas['CreateNoteRequest'];
 export type UpdateNoteRequest = Schemas['UpdateNoteRequest'];
 
+export type Reminder = Schemas['Reminder'];
+export type ReminderCounts = Schemas['ReminderCounts'];
+export type ReminderView = NonNullable<QueryParams<'/reminders'>['view']>;
+export type CreateReminderRequest = Schemas['CreateReminderRequest'];
+export type UpdateReminderRequest = Schemas['UpdateReminderRequest'];
+
 export type Session = Schemas['Session'];
 
 export type CustomerStats = Schemas['CustomerStats'];

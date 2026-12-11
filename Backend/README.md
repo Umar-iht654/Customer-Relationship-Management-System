@@ -236,6 +236,44 @@ deleting doesn't touch `updatedAt`.
 **Listing:** newest first (`createdAt`, then `id`), cursor-paged like contact history: `limit` (1–100,
 default 20) and `cursor` from `meta.nextCursor`.
 
+## Reminders
+
+Follow-up reminders on customers: what to do, and when it's due. Same rules as notes: login required,
+only the user's own reminders (others return `404`), and a customer's reminders are hidden while it's in
+the trash and come back when it's restored.
+
+| Endpoint                                | Purpose                                                 |
+| --------------------------------------- | ------------------------------------------------------- |
+| `GET /reminders?view=&customerId=`      | Reminders in a view, across customers or for one        |
+| `GET /reminders/counts?customerId=`     | How many are overdue, due today, upcoming and completed |
+| `POST /customers/:customerId/reminders` | Add a reminder                                          |
+| `GET /reminders/:id`                    | One reminder                                            |
+| `PATCH /reminders/:id`                  | Change the title or due date, or complete / reopen it   |
+| `DELETE /reminders/:id`                 | Soft delete                                             |
+
+**Adding:** `title` (1–200 characters) and `dueDate` (ISO 8601 with a time zone, between 1900 and 2200)
+are required. A past due date is allowed (something already overdue). New reminders are open.
+
+**Views** (`view`, default `open`), worked out in the account's time zone (`user.timezone`), so "today"
+means the user's today wherever the server runs:
+
+| View        | Which                                             | Order                   |
+| ----------- | ------------------------------------------------- | ----------------------- |
+| `open`      | Not completed                                     | Soonest due first       |
+| `overdue`   | Open and due before now (including earlier today) | Soonest due first       |
+| `today`     | Open and due between now and the end of today     | Soonest due first       |
+| `upcoming`  | Open and due after today                          | Soonest due first       |
+| `completed` | Completed                                         | Most recently due first |
+| `all`       | Everything                                        | Soonest due first       |
+
+The end of today is the next local midnight, computed by Postgres
+(`date_trunc('day', now AT TIME ZONE tz) + 1 day`), so daylight-saving changes are handled. Lists are
+cursor-paged by (`dueDate`, `id`) like contact history (`limit` 1–100, default 20). `counts` returns
+`{ overdue, today, upcoming, open, completed }` (`open` = the first three).
+
+**Completing:** `PATCH { "completed": true }` completes, `false` reopens. The model has no completion
+timestamp, so completed reminders are ordered by due date.
+
 ## Dashboard
 
 Read-only statistics for the logged-in user. Customers in the trash, deleted interactions and
