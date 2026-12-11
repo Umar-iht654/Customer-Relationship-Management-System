@@ -1,9 +1,8 @@
 import type { RouteObject } from 'react-router';
+import { LoadingState } from '../components/feedback/LoadingState.tsx';
 import { AppLayout } from '../components/layout/AppLayout.tsx';
 import { LoginPage } from '../features/auth/LoginPage.tsx';
 import { RequireAuth } from '../features/auth/RequireAuth.tsx';
-import { CustomersPage } from '../features/customers/CustomersPage.tsx';
-import { DashboardPage } from '../features/dashboard/DashboardPage.tsx';
 import { LandingPage } from '../features/landing/LandingPage.tsx';
 import { NotFoundPage } from '../pages/NotFoundPage.tsx';
 import { RouteErrorPage } from '../pages/RouteErrorPage.tsx';
@@ -11,10 +10,15 @@ import { RouteErrorPage } from '../pages/RouteErrorPage.tsx';
 /**
  * The route table. Shared by the browser router (main.tsx) and memory routers in tests,
  * so tests exercise the real routes and guards.
+ *
+ * Signed-in pages are loaded on demand (`lazy`), so the charting library only downloads
+ * with the dashboard, and the login page stays small.
  */
 export const routes: RouteObject[] = [
   {
     errorElement: <RouteErrorPage />,
+    // Shown on a first visit while a lazy page's code loads.
+    hydrateFallbackElement: <LoadingState fullPage />,
     children: [
       { path: '/', element: <LandingPage /> },
       { path: '/login', element: <LoginPage /> },
@@ -25,8 +29,26 @@ export const routes: RouteObject[] = [
           {
             element: <AppLayout />,
             children: [
-              { path: '/dashboard', element: <DashboardPage /> },
-              { path: '/customers', element: <CustomersPage /> },
+              {
+                path: '/dashboard',
+                lazy: async () => ({
+                  Component: (await import('../features/dashboard/DashboardPage.tsx'))
+                    .DashboardPage,
+                }),
+              },
+              {
+                path: '/customers',
+                lazy: async () => ({
+                  Component: (await import('../features/customers/CustomersPage.tsx'))
+                    .CustomersPage,
+                }),
+              },
+              {
+                path: '/settings',
+                lazy: async () => ({
+                  Component: (await import('../features/settings/SettingsPage.tsx')).SettingsPage,
+                }),
+              },
             ],
           },
         ],

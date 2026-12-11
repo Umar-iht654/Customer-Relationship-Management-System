@@ -26,7 +26,7 @@ export function AppProviders({ queryClient, children }: AppProvidersProps) {
       <SessionEndedHandler />
       {children}
       {import.meta.env.DEV && import.meta.env.MODE !== 'test' && (
-        <ReactQueryDevtools buttonPosition="bottom-left" />
+        <ReactQueryDevtools buttonPosition="bottom-right" />
       )}
     </QueryClientProvider>
   );

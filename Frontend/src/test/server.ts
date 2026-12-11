@@ -1,11 +1,14 @@
 /**
  * Mock API for tests (MSW intercepts fetch, so the real API client runs unchanged).
- * The default handlers describe a signed-out visitor; override per test with `server.use()`.
+ * By default the visitor is signed out, and the read endpoints describe an empty account,
+ * so a page that loads incidental data doesn't fail the test. Override per test with
+ * `server.use()`.
  */
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { API_BASE_URL } from '../config/env.ts';
 import type { ErrorResponse } from '../api/types.ts';
+import { authResult, contactStats, customerPage, customerStats, session } from './fixtures.ts';
 
 /** Absolute URL of an API path, matching what the client requests. */
 export const apiUrl = (path: string) => `${API_BASE_URL}${path}`;
@@ -18,9 +21,19 @@ export function apiError(status: number, code: string, message = code) {
   );
 }
 
+/** Use in `server.use()` to start the test signed in. */
+export const signedIn = http.post(apiUrl('/auth/refresh'), () =>
+  HttpResponse.json({ data: authResult() }),
+);
+
 export const defaultHandlers = [
   // No refresh cookie: nobody is signed in.
   http.post(apiUrl('/auth/refresh'), () => apiError(401, 'UNAUTHORIZED', 'Not signed in')),
+  http.get(apiUrl('/customers'), () => HttpResponse.json(customerPage([]))),
+  http.get(apiUrl('/dashboard/customers'), () => HttpResponse.json({ data: customerStats() })),
+  http.get(apiUrl('/dashboard/contact-history'), () => HttpResponse.json({ data: contactStats() })),
+  http.get(apiUrl('/dashboard/activity'), () => HttpResponse.json({ data: [] })),
+  http.get(apiUrl('/auth/sessions'), () => HttpResponse.json({ data: [session()] })),
 ];
 
 export const server = setupServer(...defaultHandlers);

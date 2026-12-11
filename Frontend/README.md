@@ -49,12 +49,16 @@ src/
     errors.ts            ApiError (status, code, message, details, requestId)
     types.ts             Readable aliases for the generated types (User, Customer, ...)
     schema.gen.ts        Generated from the OpenAPI document: don't edit
-  features/<feature>/    One folder per feature (auth, customers, dashboard, landing):
+  features/<feature>/    One folder per feature (auth, customers, dashboard, settings, landing):
     api.ts               Query keys and API calls
     hooks.ts             TanStack Query hooks used by components
-    *Page.tsx            Route components (and feature-specific components)
-  components/            Shared UI: layout/ (app shell), feedback/ (loading, error states)
+    *Page.tsx            Route components; components/ for feature-only pieces
+  components/
+    layout/              App shell: sidebar, mobile drawer, navigation items (navigation.ts)
+    ui/                  Design-system primitives: Button, Card, fields, Avatar, EmptyState...
+    feedback/            Loading and error states
   pages/                 App-level pages that belong to no feature (404, route errors)
+  lib/                   Formatting (numbers, dates, relative times), class names, user agents
   config/env.ts          Build-time configuration (VITE_* variables)
   test/                  Test setup, mock API server (MSW), fixtures, render helpers
 openapi/openapi.json     Snapshot of the backend's OpenAPI document (generated)
@@ -108,13 +112,49 @@ queryClient.invalidateQueries({ queryKey: customerKeys.lists() });
 
 Queries are fresh for 30 seconds. Network failures and 5xx responses are retried twice. 4xx
 responses are not retried, because the same request would fail again. The React Query devtools
-are available in development (bottom-left button).
+are available in development (bottom-right button).
 
 ## Routing
 
-React Router, configured in `src/app/routes.tsx`. Pages that need a signed-in user are nested
-under the `RequireAuth` layout route, then `AppLayout` (navigation and logout). Errors thrown
-while rendering a route show `RouteErrorPage` instead of a blank screen.
+React Router, configured in `src/app/routes.tsx`.
+
+- **Signed-in pages:** nested under the `RequireAuth` layout route, then `AppLayout`.
+- **Code splitting:** signed-in pages are `lazy` routes, so each page's code (the dashboard's
+  charting library in particular) downloads only when that page is first opened.
+- **Errors:** an error thrown while rendering a route shows `RouteErrorPage` instead of a blank
+  screen.
+
+Page state that's worth sharing or keeping on reload lives in the URL:
+
+- the customer list's search, filters, sort and page (`/customers?status=WON&sort=name-asc`);
+- the dashboard period (`/dashboard?period=12w`).
+
+## UI
+
+- **Tokens:** Tailwind CSS v4, with a few tokens in `src/index.css` (`canvas` page background,
+  `chart` series colour). The font is Inter, self-hosted.
+- **Colours:** slate neutrals, with blue and violet accents: blue for primary actions and data,
+  the blue→violet gradient for brand and active states.
+- **Layout:** from the `lg` breakpoint, the sidebar is fixed and collapses to icons; the choice
+  is remembered in localStorage. Below `lg`, a top bar opens the same navigation in a drawer
+  (focus-trapped; closes on Escape, backdrop click or navigation).
+- **Adding a section:** add a route in `routes.tsx` and an entry in
+  `components/layout/navigation.ts`.
+- **Only what's implemented:** don't add buttons or menu items for features that don't exist
+  yet. Settings shows the account read-only because the API has no endpoint to edit it.
+
+### Charts
+
+Charts follow a few rules so they stay honest and accessible:
+
+- **One series per chart, in blue.** No dual axes. Violet is never used as a data colour: blue
+  and violet are indistinguishable for many colour-blind readers.
+- **Straight line segments.** Trend lines connect points directly, because the values are
+  whole-number counts per day, week or month.
+- **Every value is readable without hovering.** Each trend chart has a "Show table" view, and
+  the breakdown bars print their values.
+- **Change is never colour alone.** Comparisons with the previous period carry an arrow and a
+  signed percentage.
 
 ## Testing
 

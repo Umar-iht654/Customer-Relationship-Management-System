@@ -11,12 +11,14 @@ export function RequireAuth() {
   if (session.isPending) return <LoadingState label="Checking your session…" fullPage />;
   if (session.isError) {
     return (
-      <main className="min-h-screen bg-slate-950 p-6">
-        <ErrorState
-          error={session.error}
-          title="Couldn't check your session"
-          onRetry={() => void session.refetch()}
-        />
+      <main className="flex min-h-screen items-center justify-center bg-canvas p-6">
+        <div className="w-full max-w-lg">
+          <ErrorState
+            error={session.error}
+            title="Couldn't check your session"
+            onRetry={() => void session.refetch()}
+          />
+        </div>
       </main>
     );
   }

@@ -28,3 +28,14 @@ export type CustomerSource = Customer['source'];
 export type CustomerListParams = QueryParams<'/customers'>;
 
 export type ContactHistoryEntry = Schemas['ContactHistoryEntry'];
+export type ContactType = ContactHistoryEntry['type'];
+
+export type Session = Schemas['Session'];
+
+export type CustomerStats = Schemas['CustomerStats'];
+export type ContactStats = Schemas['ContactStats'];
+export type ActivityItem = Schemas['ActivityItem'];
+export type TimeSeries = Schemas['TimeSeries'];
+export type PeriodComparison = Schemas['PeriodComparison'];
+export type DashboardPeriodKey = Schemas['DashboardPeriod']['key'];
+export type Granularity = Schemas['DashboardPeriod']['granularity'];

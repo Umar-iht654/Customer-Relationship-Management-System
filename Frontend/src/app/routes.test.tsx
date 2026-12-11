@@ -1,20 +1,13 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { LoginRequest } from '../api/types.ts';
-import { authResult, customer, testUser } from '../test/fixtures.ts';
+import { authResult, customer, customerPage, testUser } from '../test/fixtures.ts';
 import { renderApp } from '../test/render.tsx';
-import { apiError, apiUrl, server } from '../test/server.ts';
-
-const signedIn = http.post(apiUrl('/auth/refresh'), () =>
-  HttpResponse.json({ data: authResult() }),
-);
+import { apiError, apiUrl, server, signedIn } from '../test/server.ts';
 
 const customerList = http.get(apiUrl('/customers'), () =>
-  HttpResponse.json({
-    data: [customer({ firstName: 'Grace', lastName: 'Hopper', status: 'WON' })],
-    meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
-  }),
+  HttpResponse.json(customerPage([customer({ firstName: 'Grace', lastName: 'Hopper' })])),
 );
 
 describe('routing and authentication', () => {
@@ -47,7 +40,7 @@ describe('routing and authentication', () => {
     expect(await screen.findByRole('heading', { name: 'Customers' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/customers');
     expect(credentials).toEqual({ email: testUser.email, password: 'correct horse battery' });
-    expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
+    expect(within(await screen.findByRole('table')).getByText('Grace Hopper')).toBeInTheDocument();
   });
 
   it("shows the API's message when login fails", async () => {
@@ -70,8 +63,9 @@ describe('routing and authentication', () => {
     renderApp('/dashboard');
 
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
-    expect(screen.getByText(/Welcome back, Ada Lovelace/)).toBeInTheDocument();
-    expect(screen.getByText(testUser.businessName)).toBeInTheDocument();
+    expect(screen.getByText(`How ${testUser.businessName} is doing`)).toBeInTheDocument();
+    // The signed-in user, in the sidebar
+    expect(screen.getAllByText(testUser.name)[0]).toBeInTheDocument();
   });
 
   it('redirects signed-in users away from the login page', async () => {
