@@ -95,4 +95,19 @@ describe('API errors', () => {
     });
     expect(registerErrorsFromApi(error)).toEqual({ password: 'Must be at least 15 characters' });
   });
+
+  it('maps the paths the API really sends (body.password)', () => {
+    const error = new ApiError(400, {
+      code: 'VALIDATION_ERROR',
+      message: 'Request validation failed',
+      details: [
+        { path: 'body.name', message: 'too small' },
+        { path: 'body.password', message: 'must be at least 15 characters' },
+      ],
+    });
+    expect(registerErrorsFromApi(error)).toEqual({
+      name: 'Too small',
+      password: 'Must be at least 15 characters',
+    });
+  });
 });

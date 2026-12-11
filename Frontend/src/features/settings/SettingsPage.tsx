@@ -4,15 +4,14 @@ import { getErrorMessage } from '../../api/errors.ts';
 import type { Session, User } from '../../api/types.ts';
 import { ErrorState } from '../../components/feedback/ErrorState.tsx';
 import { PageBody, PageHeader } from '../../components/layout/Page.tsx';
-import { Avatar } from '../../components/ui/Avatar.tsx';
 import { Badge } from '../../components/ui/Badge.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { Card } from '../../components/ui/Card.tsx';
-import { Property, PropertyList } from '../../components/ui/PropertyList.tsx';
 import { Skeleton } from '../../components/ui/Skeleton.tsx';
 import { formatDate, formatRelativeTime } from '../../lib/format.ts';
 import { describeUserAgent, isMobileUserAgent } from '../../lib/userAgent.ts';
 import { useLogout, useSession } from '../auth/hooks.ts';
+import { PasswordForm, ProfileForm } from './AccountSettingsForms.tsx';
 import { useLogoutEverywhere, useRevokeSession, useSessions } from './hooks.ts';
 
 export function SettingsPage() {
@@ -23,11 +22,12 @@ export function SettingsPage() {
       <PageHeader
         title="Settings"
         icon={<Settings aria-hidden />}
-        description="Your account and where you're signed in"
+        description="Your profile, password and where you're signed in"
       />
       <PageBody className="max-w-6xl">
         <div className="divide-y divide-line">
-          {user && <AccountSection user={user} />}
+          {user && <ProfileSection user={user} />}
+          <PasswordSection />
           <SessionsSection timeZone={user?.timezone} />
         </div>
       </PageBody>
@@ -68,28 +68,24 @@ function SettingsSection({
   );
 }
 
-function AccountSection({ user }: { user: User }) {
+function ProfileSection({ user }: { user: User }) {
   return (
     <SettingsSection
-      title="Account"
-      description="The details on your account. Dashboard dates and trends use your time zone."
+      title="Profile"
+      description="Your name and business, as shown in the app, and the time zone your dates, reminders and dashboard use."
     >
-      <Card>
-        <div className="flex items-center gap-3 border-b border-line px-4 py-3.5">
-          <Avatar name={user.name} size="lg" />
-          <div className="min-w-0">
-            <p className="truncate font-medium text-fg">{user.name}</p>
-            <p className="truncate text-sm text-fg-muted">{user.businessName}</p>
-          </div>
-        </div>
-        <PropertyList className="px-4">
-          <Property label="Name">{user.name}</Property>
-          <Property label="Business">{user.businessName}</Property>
-          <Property label="Email">{user.email}</Property>
-          <Property label="Time zone">{user.timezone}</Property>
-          <Property label="Member since">{formatDate(user.createdAt, user.timezone)}</Property>
-        </PropertyList>
-      </Card>
+      <ProfileForm user={user} />
+    </SettingsSection>
+  );
+}
+
+function PasswordSection() {
+  return (
+    <SettingsSection
+      title="Password"
+      description="Change the password you sign in with. For your security, your other devices are signed out when you do."
+    >
+      <PasswordForm />
     </SettingsSection>
   );
 }

@@ -2,7 +2,7 @@
  * The sign-up form: values, validation and the API request. The rules mirror the API's
  * (Backend/src/modules/auth/auth.schemas.ts), which has the final say.
  */
-import { ApiError } from '../../api/errors.ts';
+import { ApiError, fieldErrorsFromApi } from '../../api/errors.ts';
 import type { RegisterRequest } from '../../api/types.ts';
 import { EMAIL_MAX_LENGTH, isValidEmail, normalizeEmail } from '../../lib/email.ts';
 
@@ -99,15 +99,7 @@ export function toRegisterRequest(values: RegisterValues, timezone?: string): Re
 
 /** The API's validation errors for form fields (`details[].path` is the field name). */
 export function registerErrorsFromApi(error: unknown): RegisterErrors {
-  if (!(error instanceof ApiError) || error.code !== 'VALIDATION_ERROR' || !error.details)
-    return {};
-  const errors: RegisterErrors = {};
-  for (const { path, message } of error.details) {
-    if (path in EMPTY_REGISTER) {
-      errors[path as RegisterField] ??= message.charAt(0).toUpperCase() + message.slice(1);
-    }
-  }
-  return errors;
+  return fieldErrorsFromApi(error, Object.keys(EMPTY_REGISTER) as RegisterField[]);
 }
 
 /** A 409 from sign-up: the email already has an account. */

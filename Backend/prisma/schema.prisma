@@ -73,6 +73,7 @@ enum SessionRevocationReason {
   LOGOUT_ALL
   REVOKED_BY_USER
   REFRESH_TOKEN_REUSE
+  PASSWORD_CHANGED
 }
 
 /// One login on one device. Access tokens carry the session id (`sid`) and are

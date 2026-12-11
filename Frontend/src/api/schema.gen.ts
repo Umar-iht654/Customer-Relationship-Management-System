@@ -361,6 +361,134 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /**
+         * Update the user's name, business name or time zone
+         * @description Send only the fields to change. The time zone must be an IANA name (`Europe/London`); it sets how dates are shown and the dashboard's day boundaries. Email can't be changed here.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateProfileRequest"];
+                };
+            };
+            responses: {
+                /** @description Updated user */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["User"];
+                        };
+                    };
+                };
+                /** @description Invalid request (`VALIDATION_ERROR`) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Missing, invalid or revoked access token (`UNAUTHORIZED`), or expired (`TOKEN_EXPIRED` — refresh and retry) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Too many requests (`RATE_LIMITED`) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the password
+         * @description Requires the current password. The new one must meet the password policy and differ from the current one. Signs out the user's other sessions; this one stays signed in. A wrong current password is a `400 VALIDATION_ERROR` on `body.currentPassword` (not a 401, which would mean the session itself isn't valid). Failed attempts are rate-limited per account.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ChangePasswordRequest"];
+                };
+            };
+            responses: {
+                /** @description Changed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PasswordChanged"];
+                        };
+                    };
+                };
+                /** @description Invalid request (`VALIDATION_ERROR`) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Missing, invalid or revoked access token (`UNAUTHORIZED`), or expired (`TOKEN_EXPIRED` — refresh and retry) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Too many requests (`RATE_LIMITED`) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -2224,6 +2352,19 @@ export interface components {
             email: string;
             password: string;
         };
+        UpdateProfileRequest: {
+            /** @example Jane Doe */
+            name?: string;
+            /** @example Doe Consulting */
+            businessName?: string;
+            /** @example Europe/London */
+            timezone?: string;
+        };
+        ChangePasswordRequest: {
+            currentPassword: string;
+            /** @example correct horse battery staple */
+            newPassword: string;
+        };
         CreateCustomerRequest: {
             /** @example Jane */
             firstName: string;
@@ -2367,6 +2508,10 @@ export interface components {
                 }[];
                 requestId: string;
             };
+        };
+        PasswordChanged: {
+            /** @description How many of the user's other sessions were signed out */
+            otherSessionsSignedOut: number;
         };
         Session: {
             /** Format: uuid */

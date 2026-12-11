@@ -27,8 +27,9 @@ Built:
 * **Follow-up reminders** — schedule follow-ups on customers; a Reminders page with overdue, due-today, upcoming and completed views (in your own time zone), a due count in the navigation, and each customer's reminders on their profile; add, edit, complete (with undo) and delete them.
 * **Sales pipeline stages** — move customers through New Lead, Contacted, Interested, Proposal Sent, Won and Lost from the list or their profile.
 * **Pipeline board** — a Kanban view of the six stages: drag customer cards between columns (with a mouse, touch or the keyboard, or a card's menu) to change their stage, with undo; columns show live counts and can be collapsed, and the board can be searched and filtered by source.
-* **Dashboard** — customer totals, win rate, open pipeline, new customers and interactions over time, stage and source breakdowns, customers needing follow-up, and recent activity.
+* **Dashboard** — customer totals, win rate, open pipeline, new customers and interactions over time, interactions by type, the most contacted customers, stage and source breakdowns, a reminders summary (overdue, due today, upcoming and what's next), customers needing follow-up, and recent activity.
 * **Authentication** — sign up, log in, sessions on several devices, and signing out one or all of them; every user sees only their own data.
+* **Account settings** — change your name, business name and time zone, and your password (checked against the current one, with other devices signed out).
 
 ---
 
@@ -61,7 +62,7 @@ Built:
 * ✅ Customers (with the trash, and add/edit forms)
 * ✅ Customer profile, with contact history, notes and reminders
 * ✅ Reminders
-* ✅ Settings (account details and active sessions)
+* ✅ Settings (profile, time zone, password and active sessions)
 * ✅ Pipeline board
 
 ---
@@ -233,7 +234,6 @@ A living list, kept up to date as the project develops. Most limitations are del
 | No monitoring, metrics or log aggregation | Logs are structured JSON but only go to stdout | Ship logs to a log service; add health-check alerts and basic metrics |
 | Major dependency upgrades aren't automated | Dependabot only proposes minor and patch npm updates (TypeScript not even minors), so majors pile up until someone upgrades them by hand | Review `npm outdated` in each project regularly and upgrade one major at a time; CI's `npm audit` flags vulnerable versions meanwhile |
 | API docs (`/api/v1/docs`) are public in every environment | Anyone can read the API description (it contains no secrets or data) | Decide whether to disable or protect them in production |
-| `User.timezone` can only be set at registration | There's no endpoint to change it, so a user who moves (or picked the wrong zone) gets dashboard buckets in the wrong time zone | A profile-update endpoint |
 | Time zone names must exist in both Node and PostgreSQL | Registration only accepts canonical IANA names (fixed offsets like `+05:00` are rejected because PostgreSQL reads them with the sign reversed), and all 418 of Node's names exist in PostgreSQL 18 today. If Node's time zone data gets ahead of the database's, a brand-new zone could make that user's dashboard fail | Validate against `pg_timezone_names` at registration, or keep the database's time zone data updated |
 
 #### Dashboard
@@ -242,7 +242,6 @@ A living list, kept up to date as the project develops. Most limitations are del
 | ---------- | ------ | ------------ |
 | Computed live on every request | Fast at small-business scale (under ~40 ms per query for an account with 100k interactions), but cost grows with account size and every page load recomputes | Short-lived caching, or pre-aggregated daily counts |
 | Comparisons use a partial current period | `30d` includes today so far but compares with 30 complete days, which slightly understates current activity early in the day | Compare like-for-like (same time of day), or mark the current bucket as partial in the UI |
-| No reminder metrics | Overdue and upcoming follow-ups aren't on the dashboard (they're on the Reminders page and in the navigation badge) | Add a reminders card using `GET /reminders/counts` |
 | "Needs follow-up" ignores plans | A customer with an upcoming reminder still appears as gone quiet | Exclude customers with an open reminder |
 | Recent activity only covers interactions and new customers | Edits, status changes, deletions and restores don't appear | An activity log (and status history, above) |
 
@@ -257,8 +256,7 @@ A living list, kept up to date as the project develops. Most limitations are del
 
 | Limitation | Impact | Possible fix |
 | ---------- | ------ | ------------ |
-| Account details can't be changed in the app | Settings shows name, business, email and time zone read-only, because the API has no endpoint to update them | Profile and password-change endpoints, then edit forms in Settings |
-| The account time zone is detected once, at sign-up | It comes from the browser (or UTC if the browser's zone isn't recognised) and can't be changed afterwards (see `User.timezone` above) | A time zone setting, with the profile endpoint |
+| The sign-in email can't be changed | Settings shows it but can't edit it | An email-change flow that verifies the new address before switching |
 | The customer list filters one stage and one source at a time | The API accepts several of each, but the list's dropdowns pick one | Multi-select filters, like the timeline's type chips |
 | Deleting an interaction is permanent in the app | There's no trash for interactions (see Contact history), so the confirmation says it can't be undone and no Undo is offered | Use the restore endpoint once it exists, and offer Undo as customers do |
 | Logging back in returns to the page you logged out from | After logging out on Settings, the next login opens Settings rather than the dashboard | Don't remember the page on an explicit logout, only when a session expires |
@@ -278,7 +276,7 @@ A living list, kept up to date as the project develops. Most limitations are del
 
 #### Next on the roadmap
 
-See the [Development Plan](#development-plan): reminder metrics on the dashboard; account management (profile, password and time zone changes); and deployment.
+See the [Development Plan](#development-plan): changing the sign-in email (with verification), and deployment.
 
 #### Product ideas
 

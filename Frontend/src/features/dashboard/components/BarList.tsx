@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react';
 import { useId } from 'react';
 import { Card, CardHeader } from '../../../components/ui/Card.tsx';
 import { Skeleton } from '../../../components/ui/Skeleton.tsx';
@@ -13,6 +14,8 @@ export interface BarListItem {
   share: number;
   /** A category colour (background class). Without one, bars use the data colour. */
   color?: string;
+  /** An icon before the label (decorative: the label names the row). */
+  icon?: LucideIcon;
 }
 
 interface BarListProps {
@@ -99,6 +102,9 @@ export function BarList({
                         aria-hidden
                         className={cn('size-2 shrink-0 rounded-full', item.color)}
                       />
+                    )}
+                    {item.icon && (
+                      <item.icon aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
                     )}
                     <span className="truncate">{item.label}</span>
                   </span>

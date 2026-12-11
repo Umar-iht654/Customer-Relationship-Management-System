@@ -47,6 +47,8 @@ export type CreateReminderRequest = Schemas['CreateReminderRequest'];
 export type UpdateReminderRequest = Schemas['UpdateReminderRequest'];
 
 export type Session = Schemas['Session'];
+export type UpdateProfileRequest = Schemas['UpdateProfileRequest'];
+export type ChangePasswordRequest = Schemas['ChangePasswordRequest'];
 
 export type CustomerStats = Schemas['CustomerStats'];
 export type ContactStats = Schemas['ContactStats'];

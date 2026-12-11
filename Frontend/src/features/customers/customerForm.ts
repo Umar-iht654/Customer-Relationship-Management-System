@@ -5,7 +5,7 @@
  * mistakes are caught before a round trip; the API still validates everything, and its
  * field errors are mapped back onto the form by `errorsFromApi`.
  */
-import { ApiError } from '../../api/errors.ts';
+import { fieldErrorsFromApi } from '../../api/errors.ts';
 import { isValidEmail, normalizeEmail } from '../../lib/email.ts';
 import type {
   CreateCustomerRequest,
@@ -144,14 +144,5 @@ export function toUpdateRequest(
 
 /** The API's validation errors for form fields (its `details[].path` is the field name). */
 export function errorsFromApi(error: unknown): FieldErrors {
-  if (!(error instanceof ApiError) || error.code !== 'VALIDATION_ERROR' || !error.details)
-    return {};
-  const errors: FieldErrors = {};
-  for (const { path, message } of error.details) {
-    if (path in EMPTY_VALUES) {
-      const field = path as FieldName;
-      errors[field] ??= message.charAt(0).toUpperCase() + message.slice(1);
-    }
-  }
-  return errors;
+  return fieldErrorsFromApi(error, Object.keys(EMPTY_VALUES) as FieldName[]);
 }

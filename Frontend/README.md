@@ -230,7 +230,7 @@ the utilities Tailwind generates from it. Components never use raw palette colou
 - **Adding a section:** add a route in `routes.tsx` and an entry in
   `components/layout/navigation.ts` (the sidebar and the command palette both read it).
 - **Only what's implemented:** don't add buttons or menu items for features that don't exist
-  yet. Settings shows the account read-only because the API has no endpoint to edit it.
+  yet. Settings shows the email but can't change it, because the API doesn't offer that.
 
 ### Forms
 
@@ -331,6 +331,29 @@ stage, in pipeline order, and a card per customer. It's also linked from the Cus
 - **Layout:** columns share the width on large screens and scroll sideways when they don't fit
   (snapping column by column on phones). The board and its columns are `relative`, so visually
   hidden text inside them can't widen the page while it scrolls.
+
+### Settings
+
+- **Profile:** name, business name and time zone are edited in one form (`ProfileForm`); the email
+  is shown but fixed. The time zone list is every IANA zone the browser knows, grouped by region
+  with its current offset ("London (GMT+1)"), plus a "Use this device's" shortcut. Saving sends only
+  what changed (`PATCH /auth/me`) and puts the returned user straight into the session cache, so the
+  new names show everywhere at once; a new time zone also refetches the dashboard and reminders,
+  whose day boundaries depend on it.
+- **Password:** current, new and confirm (`PasswordForm`), checked with the sign-up policy before
+  sending (`POST /auth/password`). A wrong current password comes back as a field error, not a 401,
+  so it never signs the user out. Afterwards the notification says how many other devices were
+  signed out, and the sessions list reloads.
+- **API field errors** are mapped onto fields with `fieldErrorsFromApi` (`api/errors.ts`), which
+  understands the API's paths (`body.currentPassword` → `currentPassword`). The customer and sign-up
+  forms use it too.
+
+### Dashboard analytics
+
+Besides the overview, performance and pipeline sections, the dashboard shows everything else the
+statistics endpoints return: **interactions by type** and the **most contacted** customers (both for
+the selected period, from `GET /dashboard/contact-history`), and a **reminders summary** (counts per
+view, each linking to it, and the next few to do, from `/reminders/counts` and `/reminders`).
 
 ### Dialogs and notifications
 

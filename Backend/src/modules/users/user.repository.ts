@@ -30,6 +30,20 @@ export const userRepository = {
     });
   },
 
+  /** The fields a user can change about themselves (not email or password). */
+  updateProfile(
+    id: string,
+    data: { name?: string; businessName?: string; timezone?: string },
+  ): Promise<PublicUser> {
+    return prisma.user.update({ where: { id }, data, select: publicUserSelect });
+  },
+
+  /** For changing the password: the stored hash, to check the current password against. */
+  async findPasswordHash(id: string): Promise<string | null> {
+    const user = await prisma.user.findUnique({ where: { id }, select: { passwordHash: true } });
+    return user?.passwordHash ?? null;
+  },
+
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
     await prisma.user.update({ where: { id }, data: { passwordHash } });
   },

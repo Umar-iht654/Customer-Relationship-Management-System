@@ -46,6 +46,16 @@ export function createAuthRouter(): Router {
     message: 'Too many failed login attempts for this account, please try again later',
   });
   const refreshLimiter = createRateLimiter({ windowMs: 15 * MINUTE, limit: 60 });
+  // Guessing the current password from a stolen (still signed-in) session: few tries per
+  // account, counting only failures.
+  const passwordChangeLimiter = createRateLimiter({
+    windowMs: 15 * MINUTE,
+    limit: 5,
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => `user:${req.auth?.userId ?? clientIpKey(req)}`,
+    message: 'Too many incorrect password attempts, please try again later',
+  });
+  const profileLimiter = createRateLimiter({ windowMs: 15 * MINUTE, limit: 30 });
 
   router.post('/register', registerLimiter, authController.register);
   router.post('/login', loginIpLimiter, loginAccountLimiter, authController.login);
@@ -53,6 +63,8 @@ export function createAuthRouter(): Router {
   router.post('/logout', requireTrustedOrigin, authController.logout);
   router.post('/logout-all', authenticate, authController.logoutAll);
   router.get('/me', authenticate, authController.me);
+  router.patch('/me', authenticate, profileLimiter, authController.updateProfile);
+  router.post('/password', authenticate, passwordChangeLimiter, authController.changePassword);
   router.get('/sessions', authenticate, authController.listSessions);
   router.delete('/sessions/:sessionId', authenticate, authController.revokeSession);
 

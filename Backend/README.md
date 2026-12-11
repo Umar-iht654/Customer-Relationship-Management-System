@@ -87,6 +87,8 @@ tests/                 unit/ and integration/ (supertest against the real test d
 | `POST /auth/logout`                | refresh cookie | End this session                            |
 | `POST /auth/logout-all`            | access token   | End every session                           |
 | `GET /auth/me`                     | access token   | The logged-in user                          |
+| `PATCH /auth/me`                   | access token   | Change name, business name or time zone     |
+| `POST /auth/password`              | access token   | Change password (signs out other sessions)  |
 | `GET /auth/sessions`               | access token   | Active sessions (devices)                   |
 | `DELETE /auth/sessions/:sessionId` | access token   | End one session                             |
 
@@ -106,12 +108,28 @@ the whole session. A session dies after 7 days unused or 30 days after login, wh
 Logout, log out everywhere and reuse detection take effect immediately, because every authenticated
 request checks its session is still active.
 
+**Account changes.** `PATCH /auth/me` changes any of `name` (1–100), `businessName` (1–150) and
+`timezone` (a canonical IANA name, validated like registration; fixed offsets are refused). Send only
+what changes. Email can't be changed here: changing the sign-in address safely needs the new address
+verified first. `POST /auth/password` takes `currentPassword` and `newPassword`:
+
+- the current password is checked against the stored argon2id hash; a wrong one is a
+  `400 VALIDATION_ERROR` on `body.currentPassword`, deliberately not a 401 (which clients treat as
+  "session expired");
+- the new password must meet the policy and differ from the current one;
+- on success every **other** session is revoked at once (`revokedReason: PASSWORD_CHANGED`), since a
+  password is often changed because it was exposed; the session making the change stays signed in.
+  The response says how many were signed out: `{ "otherSessionsSignedOut": 2 }`;
+- failed attempts are limited to 5 per account per 15 minutes, so a stolen but still signed-in
+  session can't be used to guess the password.
+
 **Protections.**
 
 - Passwords: argon2id (OWASP parameters), 15-128 characters (NIST minimum for password-only login), no forced character classes.
 - Login errors don't reveal whether an email is registered (same message and timing).
 - Rate limits: login 10 failures per account and 20 per IP per 15 minutes; registration 5 per IP per
-  hour; refresh 60 per IP per 15 minutes; everything 500 per IP per 15 minutes.
+  hour; refresh 60 per IP per 15 minutes; password changes 5 failures per account per 15 minutes;
+  profile updates 30 per IP per 15 minutes; everything 500 per IP per 15 minutes.
 - CSRF: the cookie endpoints reject browser requests from origins not in `CORS_ORIGINS`, on top of
   `SameSite` cookies.
 - Auth responses are sent with `Cache-Control: no-store`.

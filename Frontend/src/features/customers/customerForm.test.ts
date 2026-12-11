@@ -128,6 +128,19 @@ describe('errorsFromApi', () => {
     expect(errorsFromApi(error)).toEqual({ email: 'Must be a valid email address' });
   });
 
+  it('maps the paths the API really sends (body.email), ignoring other request parts', () => {
+    const error = new ApiError(400, {
+      code: 'VALIDATION_ERROR',
+      message: 'Request validation failed',
+      details: [
+        { path: 'body.email', message: 'must be a valid email address' },
+        { path: 'body.email', message: 'second problem, not shown' },
+        { path: 'params.id', message: 'Invalid UUID' },
+      ],
+    });
+    expect(errorsFromApi(error)).toEqual({ email: 'Must be a valid email address' });
+  });
+
   it('ignores other errors', () => {
     expect(errorsFromApi(new ApiError(500, { code: 'INTERNAL_ERROR', message: 'x' }))).toEqual({});
     expect(errorsFromApi(new Error('x'))).toEqual({});

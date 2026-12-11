@@ -14,10 +14,13 @@ import { PageBody, PageHeader } from '../../components/layout/Page.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { formatDecimal, formatNumber, formatPercent } from '../../lib/format.ts';
 import { useSession } from '../auth/hooks.ts';
+import { CONTACT_TYPE_KEYS, CONTACT_TYPES } from '../contact-history/labels.ts';
 import { SOURCE_LABELS, STATUS_DOT, STATUS_LABELS, STATUSES } from '../customers/labels.ts';
 import { ActivityFeed } from './components/ActivityFeed.tsx';
 import { BarList } from './components/BarList.tsx';
 import { FollowUpList } from './components/FollowUpList.tsx';
+import { MostContacted } from './components/MostContacted.tsx';
+import { RemindersSummary } from './components/RemindersSummary.tsx';
 import { StatGroup, StatTile } from './components/StatTile.tsx';
 import { TrendChart } from './components/TrendChart.tsx';
 import {
@@ -163,6 +166,32 @@ export function DashboardPage() {
                         stale={contacts.isPlaceholderData}
                       />
                     </div>
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      <BarList
+                        title="Interactions by type"
+                        description={`${period.title} · calls, emails, meetings and messages`}
+                        emptyMessage="No interactions in this period."
+                        items={
+                          h &&
+                          CONTACT_TYPE_KEYS.map((type) => {
+                            const row = h.byType.find((t) => t.type === type);
+                            return {
+                              key: type,
+                              label: CONTACT_TYPES[type].label,
+                              icon: CONTACT_TYPES[type].icon,
+                              count: row?.count ?? 0,
+                              share: row?.share ?? 0,
+                            };
+                          }).sort((a, b) => b.count - a.count)
+                        }
+                      />
+                      <MostContacted
+                        ranking={h?.mostContacted}
+                        description={`${period.title} · by number of interactions`}
+                        timeZone={user?.timezone}
+                        stale={contacts.isPlaceholderData}
+                      />
+                    </div>
                   </div>
                 </Section>
 
@@ -208,6 +237,7 @@ export function DashboardPage() {
 
           {/* Follow-ups and activity: below the numbers, or the right-hand rail on 2xl. */}
           <div className="grid min-w-0 content-start gap-4 lg:grid-cols-2 2xl:sticky 2xl:top-[4.75rem] 2xl:col-start-2 2xl:row-start-1 2xl:grid-cols-1 2xl:self-start">
+            <RemindersSummary timeZone={user?.timezone ?? 'UTC'} />
             {!statsError && <FollowUpList followUps={h?.needsFollowUp} />}
             <ActivityFeed
               items={activity.data}

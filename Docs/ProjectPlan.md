@@ -451,6 +451,8 @@ Planned fields:
 | POST   | `/api/v1/auth/logout`                | Log out of this session                        |
 | POST   | `/api/v1/auth/logout-all`            | Log out of every session                       |
 | GET    | `/api/v1/auth/me`                    | Get current user details                       |
+| PATCH  | `/api/v1/auth/me`                    | Update name, business name or time zone        |
+| POST   | `/api/v1/auth/password`              | Change password (signs out other sessions)     |
 | GET    | `/api/v1/auth/sessions`              | List active sessions                           |
 | DELETE | `/api/v1/auth/sessions/:sessionId`   | Log out a specific session                     |
 

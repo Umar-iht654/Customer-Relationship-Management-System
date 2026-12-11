@@ -8,6 +8,9 @@ import {
   sessionIdParamsSchema,
   sessionSchema,
   userSchema,
+  changePasswordBodySchema,
+  passwordChangedSchema,
+  updateProfileBodySchema,
 } from './auth.schemas.js';
 
 const json = <T extends z.ZodType>(schema: T) => ({ 'application/json': { schema } });
@@ -109,6 +112,45 @@ export const authPaths: ZodOpenApiPathsObject = {
       responses: {
         '200': { description: 'Current user', content: json(dataEnvelope(userSchema)) },
         '401': errors.unauthorized,
+      },
+    },
+    patch: {
+      tags: ['Auth'],
+      summary: "Update the user's name, business name or time zone",
+      description:
+        'Send only the fields to change. The time zone must be an IANA name (`Europe/London`); ' +
+        "it sets how dates are shown and the dashboard's day boundaries. Email can't be " +
+        'changed here.',
+      security: bearerAuth,
+      requestBody: { content: json(updateProfileBodySchema) },
+      responses: {
+        '200': { description: 'Updated user', content: json(dataEnvelope(userSchema)) },
+        '400': errors.validation,
+        '401': errors.unauthorized,
+        '429': errors.rateLimited,
+      },
+    },
+  },
+  '/auth/password': {
+    post: {
+      tags: ['Auth'],
+      summary: 'Change the password',
+      description:
+        'Requires the current password. The new one must meet the password policy and differ ' +
+        "from the current one. Signs out the user's other sessions; this one stays signed in. " +
+        'A wrong current password is a `400 VALIDATION_ERROR` on `body.currentPassword` (not ' +
+        "a 401, which would mean the session itself isn't valid). Failed attempts are " +
+        'rate-limited per account.',
+      security: bearerAuth,
+      requestBody: { content: json(changePasswordBodySchema) },
+      responses: {
+        '200': {
+          description: 'Changed',
+          content: json(dataEnvelope(passwordChangedSchema)),
+        },
+        '400': errors.validation,
+        '401': errors.unauthorized,
+        '429': errors.rateLimited,
       },
     },
   },

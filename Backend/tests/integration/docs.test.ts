@@ -18,6 +18,7 @@ describe('API documentation', () => {
         '/auth/logout',
         '/auth/logout-all',
         '/auth/me',
+        '/auth/password',
         '/auth/sessions',
         '/auth/sessions/{sessionId}',
         '/customers',

@@ -56,7 +56,7 @@ One login on one device (see [decision 6](#6-sessions-and-refresh-tokens)).
 | `expiresAt`     | timestamptz              | Absolute end of the session (login + 30 days), however often refreshed |
 | `lastUsedAt`    | timestamptz              | Updated on every refresh                                               |
 | `revokedAt`     | timestamptz?             | Set when the session is ended early                                    |
-| `revokedReason` | SessionRevocationReason? | `LOGOUT`, `LOGOUT_ALL`, `REVOKED_BY_USER`, `REFRESH_TOKEN_REUSE`       |
+| `revokedReason` | SessionRevocationReason? | `LOGOUT`, `LOGOUT_ALL`, `REVOKED_BY_USER`, `REFRESH_TOKEN_REUSE`, `PASSWORD_CHANGED` |
 | `userAgent`     | varchar(512)?            | For the "active sessions" list                                         |
 | `ipAddress`     | varchar(45)?             | IPv4 or IPv6                                                           |
 | `createdAt`     | timestamptz              | Login time                                                             |
