@@ -183,7 +183,7 @@ Planned stages:
 
 Users will be able to update a customer’s status as they move through the sales process.
 
-A future improvement could include a drag-and-drop pipeline board.
+Implemented: stages can be changed from the customer list and profile, and on a drag-and-drop pipeline board (`/pipeline`).
 
 ---
 
@@ -469,14 +469,15 @@ Planned fields:
 
 ---
 
-### Notes
+### Notes (implemented)
 
-| Method | Route                      | Purpose                  |
-| ------ | -------------------------- | ------------------------ |
-| GET    | `/api/customers/:id/notes` | Get notes for a customer |
-| POST   | `/api/customers/:id/notes` | Add a note to a customer |
-| PUT    | `/api/notes/:noteId`       | Update a note            |
-| DELETE | `/api/notes/:noteId`       | Delete a note            |
+| Method | Route                                 | Purpose                                                      |
+| ------ | ------------------------------------- | ------------------------------------------------------------ |
+| GET    | `/api/v1/customers/:customerId/notes` | A customer's notes, newest first (cursor paging)             |
+| POST   | `/api/v1/customers/:customerId/notes` | Add a note to a customer                                     |
+| GET    | `/api/v1/notes/:id`                   | Get one note (not in the original plan)                      |
+| PATCH  | `/api/v1/notes/:id`                   | Update a note's content (was PUT in the original plan)       |
+| DELETE | `/api/v1/notes/:id`                   | Delete a note (soft delete)                                  |
 
 ---
 
@@ -495,14 +496,16 @@ Implemented:
 
 ---
 
-### Reminders
+### Reminders (implemented)
 
-| Method | Route                          | Purpose                       |
-| ------ | ------------------------------ | ----------------------------- |
-| GET    | `/api/reminders`               | Get all reminders             |
-| POST   | `/api/customers/:id/reminders` | Create a reminder             |
-| PUT    | `/api/reminders/:reminderId`   | Update or complete a reminder |
-| DELETE | `/api/reminders/:reminderId`   | Delete a reminder             |
+| Method | Route                                     | Purpose                                                              |
+| ------ | ----------------------------------------- | -------------------------------------------------------------------- |
+| GET    | `/api/v1/reminders`                       | Reminders by view (open, overdue, today, upcoming, completed, all), optionally for one customer; cursor paging |
+| GET    | `/api/v1/reminders/counts`                | Counts per view (not in the original plan)                           |
+| POST   | `/api/v1/customers/:customerId/reminders` | Create a reminder                                                    |
+| GET    | `/api/v1/reminders/:id`                   | Get one reminder (not in the original plan)                          |
+| PATCH  | `/api/v1/reminders/:id`                   | Update, complete or reopen a reminder (was PUT in the original plan) |
+| DELETE | `/api/v1/reminders/:id`                   | Delete a reminder (soft delete)                                      |
 
 ---
 
@@ -649,7 +652,6 @@ The first completed version of the project should include:
 
 After the MVP is complete, possible improvements include:
 
-* Drag-and-drop pipeline board
 * Email reminder notifications
 * Calendar view
 * CSV import and export

@@ -124,6 +124,12 @@ Stores notes linked to customers.
 | `updatedAt`  | timestamptz  |                                                       |
 | `deletedAt`  | timestamptz? | Soft delete                                           |
 
+Whether a note has been edited is derived, with no extra column: the API reports `editedAt =
+updatedAt` when `updatedAt > createdAt`. For that to be exact, a new note's `createdAt` and
+`updatedAt` are written from the same timestamp (otherwise the database default and Prisma's
+`@updatedAt` can differ by a few milliseconds), an unchanged save skips the write, and a soft
+delete only sets `deletedAt`.
+
 ### Reminder
 
 Stores follow-up reminders.
@@ -329,7 +335,7 @@ Postgres does not index foreign keys automatically. Each index below exists for 
 | `ContactHistory(customerId, contactDate)`                                      | A customer's timeline; also covers the composite FK       |
 | `ContactHistory(userId, contactDate)`                                          | Activity feed, date filters, dashboard "recent activity"  |
 | `Note(customerId, createdAt)`, `Note(userId)`                                  | A customer's notes; user cascade                          |
-| `Reminder(userId, completed, dueDate)`                                         | Overdue / upcoming follow-ups on the dashboard            |
+| `Reminder(userId, completed, dueDate)`                                         | Overdue / today / upcoming views and counts               |
 | `Reminder(customerId, dueDate)`                                                | A customer's reminders; also covers the composite FK      |
 
 ## Migrations
