@@ -131,7 +131,8 @@ API types are generated from the backend's OpenAPI document: run `npm run api:ge
 4. ✅ Implement customer CRUD functionality (search, filtering, sorting, paging, soft delete with restore, duplicate-email warnings).
 5. Add customer profiles, notes and contact history.
    * ✅ Contact history: record, view, update and soft-delete interactions; timeline and activity feed with type/date filters, chronological ordering and cursor paging.
-   * Customer profiles and notes.
+   * ✅ Customer profiles: details, inline editing and stage changes, and a filterable contact-history timeline (record, edit and delete interactions).
+   * Notes.
 6. Add follow-up reminders and pipeline status updates.
 7. ✅ Build the dashboard with CRM statistics (customer totals and win rate, status and source breakdowns, new-customer and interaction trends in the user's time zone, most-contacted customers, customers needing follow-up, recent activity). Reminder metrics follow with the reminders feature.
 8. Deploy the project.
